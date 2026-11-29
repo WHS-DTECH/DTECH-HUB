@@ -337,6 +337,19 @@
     "visual": { "icon": "VH" }
   },
   {
+    "id": "activity-test-files-folders-kit",
+    "title": "Test the Files & Folders Kit",
+    "summary": "Choose a specific kit step, test it independently, and record your result in Trello.",
+    "yearLevel": "MiddleDTECH",
+    "area": "Project Management",
+    "status": "active",
+    "cardType": "activity",
+    "lesson": "lesson-project-management-backups",
+    "sequence": 2,
+    "href": "/learning-pathways/activity-test-files-folders-kit.html",
+    "visual": { "icon": "FT" }
+  },
+  {
     "id": "activity-backup-and-recovery",
     "title": "Setup backup",
     "summary": "Check OneDrive and set up Google Drive backup with the Minecraft Player Kit or Unity Setup Kit.",
@@ -345,7 +358,7 @@
     "status": "active",
     "cardType": "activity",
     "lesson": "lesson-project-management-backups",
-    "sequence": 2,
+    "sequence": 3,
     "href": "/learning-pathways/activity-backup-and-recovery.html",
     "visual": { "icon": "BR" }
   }

@@ -155,6 +155,9 @@ deletions.
 Lesson 3 links to `activity-recover-google-docs-version.html` for the
 student version-history investigation. Migration v23 adds its activity card
 once when the Project Management unit exists, without restoring later deletions.
+`activity-test-files-folders-kit.html` gives the student kit-testing brief;
+migration v27 adds its activity card and moves the default backup activity to
+sequence 3 without restoring deleted cards.
 Lesson 3 also links to `activity-backup-and-recovery.html`, where students
 check OneDrive and set up a Minecraft or Unity Google Drive backup. One
 OneDrive screenshot per student is saved in PostgreSQL; students and verified

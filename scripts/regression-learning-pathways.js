@@ -303,7 +303,7 @@ async function main() {
     const lessons = seed.filter((card) => card.cardType === "lesson");
     const activities = seed.filter((card) => card.cardType === "activity");
     const plusActivities = (cards) => normalizeCards([...cards, ...activities.filter((activity) =>
-        !["activity-representing-images", "activity-trello-status", "activity-recover-google-docs-version", "activity-backup-and-recovery"].includes(activity.id) && !cards.some((card) => card.id === activity.id))]);
+        !["activity-representing-images", "activity-trello-status", "activity-recover-google-docs-version", "activity-backup-and-recovery", "activity-test-files-folders-kit"].includes(activity.id) && !cards.some((card) => card.id === activity.id))]);
     const plusLessons = (cards) => plusActivities([...cards, ...lessons.filter((lesson) => !cards.some((card) => card.id === lesson.id))]);
     const plusUnits = (cards) => plusLessons([...cards, ...units.filter((unit) => unit.id !== "project-management"
         && !cards.some((card) => card.id === unit.id))]);
@@ -498,12 +498,19 @@ async function main() {
     const kitTest = backupsLessonPage.split('<h2 id="part-two">')[1].split('<h2 id="part-three">')[0];
     assert.match(kitTest, /Part 2 &mdash; Test the Files &amp; Folders Kit/);
     assert.match(kitTest, /Rattlesnakes[\s\S]*?The Dream Survey Makeover[\s\S]*?first four activities[\s\S]*?priority/);
-    assert.match(kitTest, /skim all five activities[\s\S]*?classmates are covering/);
-    assert.match(kitTest, /href="\/practical-skills\/kit-worksheet\.html\?kit=kit-files-folders-kit-word-processing"/);
-    assert.match(kitTest, /href="\/practical-skills\/kit-worksheet\.html\?kit=kit-files-folders-kit-word-processing&amp;activity=4"/);
-    assert.match(kitTest, /what you expect to happen[\s\S]*?record where you got stuck before asking for help/);
-    assert.match(kitTest, /activity and step[\s\S]*?expected result[\s\S]*?actual result[\s\S]*?Pass[\s\S]*?Issue[\s\S]*?Blocked[\s\S]*?labelled[\s\S]*?Share[\s\S]*?what would help the next learner/);
+    assert.match(kitTest, /href="\/learning-pathways\/activity-test-files-folders-kit\.html">Open Kit Testing Activity<\/a>/);
+    assert.doesNotMatch(kitTest, /Student brief:|Choose a test|Try the step independently|Record your result in Trello/);
     assert.match(kitTest, /Class checkpoint:[\s\S]*?Which activities did we cover\?[\s\S]*?Dream Survey[\s\S]*?Rattlesnakes/);
+    const kitActivity = fs.readFileSync(path.join(root, "learning-pathways/activity-test-files-folders-kit.html"), "utf8");
+    assert.match(kitActivity, /<h1>Test the Files &amp; Folders Kit<\/h1>/);
+    assert.match(kitActivity, /href="\/learning-pathways\/\?type=activity#card-activity-test-files-folders-kit"/);
+    assert.match(kitActivity, /href="\/learning-pathways\/lesson-project-management-backups\.html"/);
+    assert.match(kitActivity, /skim all five activities[\s\S]*?specific step to test[\s\S]*?classmates are covering/);
+    assert.match(kitActivity, /href="\/practical-skills\/kit-worksheet\.html\?kit=kit-files-folders-kit-word-processing"/);
+    assert.match(kitActivity, /Start with <strong>The Dream Survey Makeover<\/strong> or another later activity/);
+    assert.match(kitActivity, /href="\/practical-skills\/kit-worksheet\.html\?kit=kit-files-folders-kit-word-processing&amp;activity=4"/);
+    assert.match(kitActivity, /what you expect to happen[\s\S]*?record where you got stuck before asking for help/);
+    assert.match(kitActivity, /activity and step[\s\S]*?expected result[\s\S]*?actual result[\s\S]*?Pass[\s\S]*?Issue[\s\S]*?Blocked[\s\S]*?labelled[\s\S]*?Share[\s\S]*?what would help the next learner/);
     assert.match(backupsLessonPage, /href="#part-three">Part 3 &mdash; Setup backup/);
     assert.match(backupsLessonPage, /<h2 id="part-three">Part 3 &mdash; Setup backup/);
     assert.match(backupsLessonPage, /href="\/learning-pathways\/activity-backup-and-recovery\.html">Open Setup backup activity<\/a>/);
@@ -669,8 +676,9 @@ async function main() {
         "lesson-representing-images", 1, "/learning-pathways/activity-representing-images.html"], ["activity-number-system",
         "lesson-binary-piano", 1, "/learning-pathways/activity-number-system.html"], ["activity-trello-status",
         "lesson-project-management-trello", 1, "/learning-pathways/activity-trello-status.html"], ["activity-recover-google-docs-version",
-        "lesson-project-management-backups", 1, "/learning-pathways/activity-recover-google-docs-version.html"], ["activity-backup-and-recovery",
-        "lesson-project-management-backups", 2, "/learning-pathways/activity-backup-and-recovery.html"]], "Lesson Activity cards");
+        "lesson-project-management-backups", 1, "/learning-pathways/activity-recover-google-docs-version.html"], ["activity-test-files-folders-kit",
+        "lesson-project-management-backups", 2, "/learning-pathways/activity-test-files-folders-kit.html"], ["activity-backup-and-recovery",
+        "lesson-project-management-backups", 3, "/learning-pathways/activity-backup-and-recovery.html"]], "Lesson Activity cards");
     const theoryPage = fs.readFileSync(path.join(root, "learning-pathways/activity-number-system.html"), "utf8");
     assert.match(theoryPage, /Copy the slide &ldquo;Number System&rdquo; into your exercise books\./);
     const slideUrl = "https://docs.google.com/presentation/d/1YbZAtEsO5TbZqk-vYyTw_zDAOSt7wcaAHf3zyJxBK7k/edit?usp=sharing#slide=id.g3129e50f88d_0_25";
@@ -867,11 +875,12 @@ async function main() {
     let testVersion24 = false;
     let testVersion25 = false;
     let testVersion26 = false;
+    let testVersion27 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 26;
+            seedVersion = 27;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -1076,6 +1085,17 @@ async function main() {
                     ? "Check OneDrive and set up Google Drive backup with the Minecraft Player Kit or Unity Setup Kit." : card.summary
             } : card);
             seedVersion = 26;
+        }
+        if (sql.includes("seed_version < 27") && seedVersion < 27 && testVersion27) {
+            assert.match(sql, /'activity-backup-and-recovery'[\s\S]*'sequence' = '2'::jsonb[\s\S]*'project-management'[\s\S]*'unit'/);
+            const added = JSON.parse(params[0]);
+            assert.deepEqual(added.map((card) => card.id), ["activity-test-files-folders-kit"]);
+            stored = stored.map((card) => card.id === "activity-backup-and-recovery" && card.cardType === "activity"
+                && card.lesson === "lesson-project-management-backups" && card.sequence === 2 ? { ...card, sequence: 3 } : card);
+            if (stored.some((card) => card.id === "project-management" && card.cardType === "unit")) {
+                stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
+            }
+            seedVersion = 27;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -1449,6 +1469,24 @@ async function main() {
         seedVersion = 25;
         assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]));
         testVersion26 = false;
+        testVersion27 = true;
+        const kitTestingActivity = activities.find((card) => card.id === "activity-test-files-folders-kit");
+        stored = [sample, projectManagementParent, { ...backupActivity, sequence: 2 }];
+        seedVersion = 26;
+        const kitPublished = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(kitPublished, normalizeCards([sample, projectManagementParent, backupActivity, kitTestingActivity]));
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), kitPublished);
+        stored = [projectManagementParent, { ...backupActivity, sequence: 8 }, { ...kitTestingActivity, title: "Edited test" }];
+        seedVersion = 26;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(),
+            normalizeCards([projectManagementParent, { ...backupActivity, sequence: 8 }, { ...kitTestingActivity, title: "Edited test" }]));
+        stored = [sample];
+        seedVersion = 26;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]));
+        stored = [sample, projectManagementParent];
+        seedVersion = 27;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample, projectManagementParent]));
+        testVersion27 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;
