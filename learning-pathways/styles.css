@@ -892,6 +892,59 @@
     background: linear-gradient(120deg, #163a5c 0%, #1f5f8b 100%);
 }
 
+.lesson-plan-hero.project-management-lesson-hero .hero-panel {
+    background: linear-gradient(120deg, #163a5c 0%, #1f5f8b 100%);
+}
+
+.project-management-lesson-page .curriculum-jump-links {
+    border-left-color: #68b7df;
+    background: linear-gradient(135deg, #12304d 0%, #1f5f8b 100%);
+}
+
+.project-management-lesson-page .lesson-phase {
+    border-color: #b7d3e8;
+    background: #f0f6fb;
+}
+
+.project-management-lesson-page .project-management-step-number {
+    flex: 0 0 40px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #1f5f8b;
+    color: #fff;
+    font-weight: 800;
+}
+
+.project-management-lesson-page.curriculum-strand-page .lesson-phase h3 {
+    color: #163a5c;
+}
+
+.project-management-lesson-page .lesson-callout {
+    border-left-color: #2b87b6;
+    background: #eef5fc;
+}
+
+.project-management-lesson-page .lesson-resource-pill {
+    background: #1f5f8b;
+    color: #fff;
+}
+
+.project-management-lesson-hero .lesson-print-button {
+    color: #163a5c;
+}
+
+.project-management-lesson-page .project-management-checkpoint {
+    border-color: #b7d3e8;
+    background: #f0f6fb;
+}
+
+.project-management-lesson-page .project-management-checkpoint h2 {
+    color: #163a5c;
+}
+
 .project-management-unit-plan .curriculum-jump-links {
     border-left-color: #68b7df;
     background: linear-gradient(135deg, #12304d 0%, #1f5f8b 100%);

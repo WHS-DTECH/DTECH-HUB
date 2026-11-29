@@ -422,16 +422,46 @@ async function main() {
         "Use testing, malfunction and failure analysis, stakeholder critique, and performance data to justify refinements and evaluate fitness for purpose, demonstrating increasing independence."
     ]) assert.ok(projectMinistry.includes(statement), "The Ministry statement is quoted exactly");
     assert.match(projectMinistry, /During Year 9[\s\S]*?How this unit contributes[\s\S]*?During Year 10[\s\S]*?How this unit contributes/);
-    assert.match(projectManagementPage, /href="https:\/\/docs\.google\.com\/presentation\/d\/1kT7DzIvXooAsa_sDOUhdNmgkADbLbg_tH3YuAfeohec\/edit\?usp=sharing"/);
+    assert.match(projectManagementPage, /href="https:\/\/docs\.google\.com\/presentation\/d\/1kT7DzIvXooAsa_sDOUhdNmgkADbLbg_tH3YuAfeohec\/edit#slide=id\.h6acff61b1defeef_0_74"/);
     const projectSequence = projectManagementPage.match(/<ol class="unit-sequence unit-sequence-core project-management-sequence">([\s\S]*?)<\/ol>/)[1];
     const projectLessons = [...projectSequence.matchAll(/<li class="unit-step">([\s\S]*?)<\/li>/g)].map((match) => match[1]);
     assert.equal(projectLessons.length, 10, "Project Management lists all ten lessons");
-    assert.deepEqual(projectLessons.map((lesson) => lesson.match(/<h3>([\s\S]*?) <span class="unit-status planned">Planned<\/span><\/h3>/)?.[1]), [
-        "Trello", "GitHub", "Backing Up with OneDrive and Google Drive", "Managing Assets", "Exporting",
-        "Copyright and Using Templates", "Reuse and Sustainability", "Development Steps When Working with a Client",
-        "Time Management", "Prioritisation and Future-Proofing"
-    ], "All lessons are ordered and marked planned until a teacher page exists");
-    assert.doesNotMatch(projectSequence, /unit-step-lesson-link|>Lesson</, "No unbuilt teacher page is linked");
+    assert.deepEqual(projectLessons.map((lesson) => {
+        const title = lesson.match(/<h3>([\s\S]*?)<\/h3>/)?.[1].replace(/<span class="unit-status planned">Planned<\/span>/, "").trim();
+        return [title, lesson.includes('<span class="unit-status planned">Planned</span>')];
+    }), [
+        ["Trello", false], ["GitHub", true], ["Backing Up with OneDrive and Google Drive", true],
+        ["Managing Assets", true], ["Exporting", true], ["Copyright and Using Templates", true],
+        ["Reuse and Sustainability", true], ["Development Steps When Working with a Client", true],
+        ["Time Management", true], ["Prioritisation and Future-Proofing", true]
+    ], "Trello is linked while lessons without teacher pages remain planned");
+    assert.match(projectLessons[0], /href="\/learning-pathways\/lesson-project-management-trello\.html">Lesson<\/a>/,
+        "The Trello sequence card links to its teacher page");
+    assert.ok(fs.existsSync(path.join(root, "learning-pathways/lesson-project-management-trello.html")));
+    const trelloLessonPage = fs.readFileSync(path.join(root, "learning-pathways/lesson-project-management-trello.html"), "utf8");
+    const trelloLessonIds = [...trelloLessonPage.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(trelloLessonIds).size, trelloLessonIds.length, "Trello lesson page IDs are unique");
+    for (const anchor of trelloLessonPage.matchAll(/href="#([^"]+)"/g)) {
+        assert.ok(trelloLessonIds.includes(anchor[1]), "Trello lesson On This Page links resolve");
+    }
+    assert.match(trelloLessonPage, /<h1>Trello<\/h1>/);
+    assert.match(trelloLessonPage, /Lesson 1 &middot; Project Management &middot; MiddleDTECH/);
+    assert.match(trelloLessonPage, /Use a Trello board to organise project tasks and show what is planned, in progress or finished\./);
+    assert.match(trelloLessonPage, /href="\/learning-pathways\/project-management\.html#learning-sequence">Back to Lessons<\/a>/);
+    assert.match(trelloLessonPage, /href="\/learning-pathways\/project-management\.html">Project Management Unit Plan<\/a>/);
+    assert.match(trelloLessonPage, /data-print-page>Print \/ Save as PDF/);
+    for (const resourceUrl of [
+        "https://docs.google.com/presentation/d/1kT7DzIvXooAsa_sDOUhdNmgkADbLbg_tH3YuAfeohec/edit#slide=id.h6acff61b1defeef_0_74",
+        "https://docs.google.com/presentation/d/1kT7DzIvXooAsa_sDOUhdNmgkADbLbg_tH3YuAfeohec/edit#slide=id.h6acff61b1defeef_0_80",
+        "https://trello.com/"
+    ]) assert.ok(trelloLessonPage.includes(`href="${resourceUrl}"`), "Trello lesson resource link is present");
+    for (const link of trelloLessonPage.matchAll(/href="(\/learning-pathways\/[^"#?]+\.html)/g)) {
+        assert.ok(fs.existsSync(path.join(root, ...link[1].slice(1).split("/"))), "Trello lesson navigation links resolve");
+    }
+    assert.match(trelloLessonPage, /src="print-page\.js"/, "The existing print action is wired");
+    for (const part of ["Exercise-book notes", "Set up the Trello board", "Track one real task", "Checkpoint"]) {
+        assert.ok(trelloLessonPage.includes(part), `Trello lesson includes ${part}`);
+    }
     for (const pathway of ["Kit Testers", "Own Project"]) assert.match(projectManagementPage, new RegExp(`<h3>${pathway}</h3>`));
     assert.match(projectManagementPage, /Trello Report using the SeniorDTECH format/);
     assert.match(projectManagementPage, /href="\/task-list\.html#task-list-trello-report-title"/);

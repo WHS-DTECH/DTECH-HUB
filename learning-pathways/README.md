@@ -139,6 +139,9 @@ check three binary pixel grids to reveal WHS; their work saves automatically
 and the Task List marks the activity complete when all grids are checked.
 Version 21 adds the MiddleDTECH **Project Management** Unit card once without
 restoring later deletions. The Unit links to `project-management.html`.
+`lesson-project-management-trello.html` is Lesson 1's teacher page. The unit
+sequence links to it and no longer labels Trello as Planned; later lessons stay
+Planned until their teacher pages exist.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 
