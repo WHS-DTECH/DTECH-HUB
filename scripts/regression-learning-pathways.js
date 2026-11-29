@@ -366,7 +366,8 @@ async function main() {
     }
     assert.equal((unitPlan.match(/<li class="unit-step">/g) || []).length, 10, "All ten learning sequence activities are listed");
     assert.doesNotMatch(unitPlan, /unit-step-resources|Resources:/, "Sequence cards no longer list resources");
-    assert.equal((unitPlan.match(/unit-status planned/g) || []).length, 2, "ASCII and Unicode stay labelled as planned");
+    assert.equal((unitPlan.match(/unit-status planned/g) || []).length, 3, "Representing Images, ASCII and Unicode are labelled as planned");
+    assert.doesNotMatch(unitPlan, /unit-status existing/, "Sequence cards do not show Existing badges");
     assert.match(unitPlan, /class="hero practical-skills-hero unit-plan-hero"/);
     assert.match(unitPlan, /href="\/learning-pathways\/digital-systems\.html"/);
     assert.deepEqual(lessons.map((card) => [card.sequence, card.title, card.status]), [
@@ -384,14 +385,14 @@ async function main() {
     const coreSequence = unitPlan.match(/<ol class="unit-sequence unit-sequence-core">([\s\S]*?)<\/ol>/)[1];
     const optionalSequence = unitPlan.match(/<h3>Optional extensions<\/h3>\s*<ol class="unit-sequence unit-sequence-optional" start="5">([\s\S]*?)<\/ol>/)[1];
     for (const [sequence, priority, expectedStatuses] of [
-        [coreSequence, "core", ["existing", "existing", "existing", "existing"]],
-        [optionalSequence, "optional", ["existing", "existing", "planned", "planned", "existing", "existing"]]
+        [coreSequence, "core", [false, false, false, true]],
+        [optionalSequence, "optional", [false, false, true, true, false, false]]
     ]) {
         const cards = [...sequence.matchAll(/<li class="unit-step">([\s\S]*?)<\/li>/g)].map((match) => match[1]);
         assert.equal(cards.length, expectedStatuses.length);
         cards.forEach((card, index) => {
             assert.match(card, new RegExp(`<span class="unit-priority ${priority}">`, "i"));
-            assert.match(card, new RegExp(`<span class="unit-status ${expectedStatuses[index]}">`));
+            assert.equal(card.includes('<span class="unit-status planned">Planned</span>'), expectedStatuses[index]);
         });
     }
     assert.doesNotMatch(unitPlan, /Lesson card<|Lesson plan</, "Unit Plan uses 'Lesson' terminology");
