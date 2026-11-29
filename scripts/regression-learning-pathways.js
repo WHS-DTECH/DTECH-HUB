@@ -430,13 +430,15 @@ async function main() {
         const title = lesson.match(/<h3>([\s\S]*?)<\/h3>/)?.[1].replace(/<span class="unit-status planned">Planned<\/span>/, "").trim();
         return [title, lesson.includes('<span class="unit-status planned">Planned</span>')];
     }), [
-        ["Trello", false], ["GitHub", true], ["Backing Up with OneDrive and Google Drive", true],
+        ["Trello", false], ["GitHub", true], ["Backing Up with OneDrive and Google Drive", false],
         ["Managing Assets", true], ["Exporting", true], ["Copyright and Using Templates", true],
         ["Reuse and Sustainability", true], ["Development Steps When Working with a Client", true],
         ["Time Management", true], ["Prioritisation and Future-Proofing", true]
-    ], "Trello is linked while lessons without teacher pages remain planned");
+    ], "Lessons with teacher pages are linked while lessons without pages remain planned");
     assert.match(projectLessons[0], /href="\/learning-pathways\/lesson-project-management-trello\.html">Lesson<\/a>/,
         "The Trello sequence card links to its teacher page");
+    assert.match(projectLessons[2], /href="\/learning-pathways\/lesson-project-management-backups\.html">Lesson<\/a>/,
+        "The backup lesson sequence card links to its teacher page");
     assert.ok(fs.existsSync(path.join(root, "learning-pathways/lesson-project-management-trello.html")));
     const trelloLessonPage = fs.readFileSync(path.join(root, "learning-pathways/lesson-project-management-trello.html"), "utf8");
     const trelloLessonIds = [...trelloLessonPage.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
@@ -468,6 +470,36 @@ async function main() {
     assert.match(trelloLessonPage, /New users test Google sign-up; returning users test Google sign-in/);
     assert.match(trelloLessonPage, /Could you follow this guide next year without the teacher talking you through it\?/);
     assert.match(trelloLessonPage, /Test the Trello Licence Kit<\/strong>/);
+
+    const backupsLessonPath = path.join(root, "learning-pathways/lesson-project-management-backups.html");
+    assert.ok(fs.existsSync(backupsLessonPath), "The Lesson 3 teacher page exists");
+    const backupsLessonPage = fs.readFileSync(backupsLessonPath, "utf8");
+    const backupsLessonIds = [...backupsLessonPage.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(backupsLessonIds).size, backupsLessonIds.length, "Lesson 3 page IDs are unique");
+    for (const anchor of backupsLessonPage.matchAll(/href="#([^"]+)"/g)) {
+        assert.ok(backupsLessonIds.includes(anchor[1]), "Lesson 3 On This Page links resolve");
+    }
+    assert.match(backupsLessonPage, /<h1>Backing Up with OneDrive and Google Drive<\/h1>/);
+    assert.match(backupsLessonPage, /Lesson 3 &middot; Project Management &middot; MiddleDTECH/);
+    assert.match(backupsLessonPage, /href="\/learning-pathways\/project-management\.html#learning-sequence">Back to Lessons<\/a>/);
+    assert.match(backupsLessonPage, /data-print-page>Print \/ Save as PDF/);
+    assert.match(backupsLessonPage, /href="https:\/\/docs\.google\.com\/document\/d\/1VLH8P50NfXvnHghoaLc1JKMEaA2bIovJosbk4nDiwqw\/edit"/);
+    assert.match(backupsLessonPage, /<h2 id="part-one">Part 1/);
+    assert.match(backupsLessonPage, /<h2 id="part-two">Part 2/);
+    assert.match(backupsLessonPage, /Original Animation Unit Plan[\s\S]*?Recovered copy/);
+    assert.match(backupsLessonPage, /teacher can open the recovered copy/);
+    assert.match(backupsLessonPage, /leave the active original unchanged/);
+    for (const clue of ["Stick Figure Animation", "Pivot Animator", "Flipbooks"]) {
+        assert.ok(backupsLessonPage.includes(clue), `Lesson 3 contains the ${clue} version-history clue`);
+    }
+    assert.match(backupsLessonPage, /Google Drive[\s\S]*?OneDrive[\s\S]*?Open each saved copy/);
+    assert.match(backupsLessonPage, /Do not change sharing to &ldquo;anyone with the link\.&rdquo;/);
+    const teacherKey = backupsLessonPage.match(/<details class="project-management-teacher-note">([\s\S]*?)<\/details>/)?.[1];
+    assert.ok(teacherKey, "The Lesson 3 answer is inside a collapsed teacher-key disclosure");
+    assert.match(teacherKey, /8 May 2024, 4:25 pm NZ time/);
+    assert.match(teacherKey, /Make a copy/);
+    assert.equal((backupsLessonPage.match(/8 May 2024, 4:25 pm NZ time/g) || []).length, 1,
+        "The revision timestamp appears only in the collapsed teacher key");
     assert.match(trelloLessonPage, /complete the practice board and move-the-card challenge, then use the activity checklist to record their Licence Kit test/);
     assert.match(trelloLessonPage, /Once the test is finished and its result is recorded, move the card to <strong>DONE<\/strong>, even if it uncovered a problem/);
     assert.match(trelloLessonPage, /first piece of evidence for the final <strong>Trello Report<\/strong>/);

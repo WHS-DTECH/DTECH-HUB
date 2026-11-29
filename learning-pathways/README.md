@@ -139,9 +139,10 @@ check three binary pixel grids to reveal WHS; their work saves automatically
 and the Task List marks the activity complete when all grids are checked.
 Version 21 adds the MiddleDTECH **Project Management** Unit card once without
 restoring later deletions. The Unit links to `project-management.html`.
-`lesson-project-management-trello.html` is Lesson 1's teacher page. The unit
-sequence links to it and no longer labels Trello as Planned; later lessons stay
-Planned until their teacher pages exist.
+`lesson-project-management-trello.html` and
+`lesson-project-management-backups.html` are the teacher pages for Lessons 1
+and 3. Their unit sequence tiles link to the pages and no longer show Planned;
+other lessons stay Planned until their teacher pages exist.
 Lesson 1 links separately to the repeatable setup guide
 `practical-skills/trello-licence-kit.html` and the interactive
 `activity-trello-status.html`. The guide is a standalone Licence Kit Library
