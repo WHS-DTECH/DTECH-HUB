@@ -152,6 +152,10 @@ saved or added to a Task List completion. Migration v22 adds its activity card
 once when the Project Management unit exists, without restoring later
 deletions.
 
+Lesson 3 links to `activity-recover-google-docs-version.html` for the
+student version-history investigation. Migration v23 adds its activity card
+once when the Project Management unit exists, without restoring later deletions.
+
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 
 Each card has a `cardType` of `strand` (default, footer **Curriculum Elements**,

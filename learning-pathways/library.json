@@ -322,5 +322,18 @@
     "sequence": 1,
     "href": "/learning-pathways/activity-trello-status.html",
     "visual": { "icon": "TD" }
+  },
+  {
+    "id": "activity-recover-google-docs-version",
+    "title": "Recover an Earlier Version in Google Docs",
+    "summary": "Find an earlier document revision, recover it as a copy, and share evidence of your work.",
+    "yearLevel": "MiddleDTECH",
+    "area": "Project Management",
+    "status": "active",
+    "cardType": "activity",
+    "lesson": "lesson-project-management-backups",
+    "sequence": 1,
+    "href": "/learning-pathways/activity-recover-google-docs-version.html",
+    "visual": { "icon": "VH" }
   }
 ]

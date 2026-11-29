@@ -303,7 +303,7 @@ async function main() {
     const lessons = seed.filter((card) => card.cardType === "lesson");
     const activities = seed.filter((card) => card.cardType === "activity");
     const plusActivities = (cards) => normalizeCards([...cards, ...activities.filter((activity) =>
-        !["activity-representing-images", "activity-trello-status"].includes(activity.id) && !cards.some((card) => card.id === activity.id))]);
+        !["activity-representing-images", "activity-trello-status", "activity-recover-google-docs-version"].includes(activity.id) && !cards.some((card) => card.id === activity.id))]);
     const plusLessons = (cards) => plusActivities([...cards, ...lessons.filter((lesson) => !cards.some((card) => card.id === lesson.id))]);
     const plusUnits = (cards) => plusLessons([...cards, ...units.filter((unit) => unit.id !== "project-management"
         && !cards.some((card) => card.id === unit.id))]);
@@ -486,12 +486,15 @@ async function main() {
     assert.match(backupsLessonPage, /href="https:\/\/docs\.google\.com\/document\/d\/1VLH8P50NfXvnHghoaLc1JKMEaA2bIovJosbk4nDiwqw\/edit"/);
     assert.match(backupsLessonPage, /<h2 id="part-one">Part 1/);
     assert.match(backupsLessonPage, /<h2 id="part-two">Part 2/);
-    assert.match(backupsLessonPage, /Original Animation Unit Plan[\s\S]*?Recovered copy/);
-    assert.match(backupsLessonPage, /teacher can open the recovered copy/);
-    assert.match(backupsLessonPage, /leave the active original unchanged/);
-    for (const clue of ["Stick Figure Animation", "Pivot Animator", "Flipbooks"]) {
-        assert.ok(backupsLessonPage.includes(clue), `Lesson 3 contains the ${clue} version-history clue`);
+    assert.match(backupsLessonPage, /href="\/learning-pathways\/activity-recover-google-docs-version\.html">Open Version History Activity<\/a>/);
+    assert.match(backupsLessonPage, /Students use the Animation Unit Plan&rsquo;s revision history to find a specific teaching sequence/);
+    assert.match(backupsLessonPage, /requires edit access to open Version History/);
+    for (const id of ["part-one", "part-two", "part-three"]) {
+        assert.ok(backupsLessonPage.includes(`href="#${id}"`), `Lesson 3 navigation links ${id}`);
     }
+    assert.ok(backupsLessonPage.indexOf('id="part-one"') < backupsLessonPage.indexOf('id="part-two"')
+        && backupsLessonPage.indexOf('id="part-two"') < backupsLessonPage.indexOf('id="part-three"'),
+        "The lesson sequence follows the navigation order");
     assert.match(backupsLessonPage, /Google Drive[\s\S]*?OneDrive[\s\S]*?Open each saved copy/);
     assert.match(backupsLessonPage, /Do not change sharing to &ldquo;anyone with the link\.&rdquo;/);
     const teacherKey = backupsLessonPage.match(/<details class="project-management-teacher-note">([\s\S]*?)<\/details>/)?.[1];
@@ -500,6 +503,22 @@ async function main() {
     assert.match(teacherKey, /Make a copy/);
     assert.equal((backupsLessonPage.match(/8 May 2024, 4:25 pm NZ time/g) || []).length, 1,
         "The revision timestamp appears only in the collapsed teacher key");
+    const versionActivity = fs.readFileSync(path.join(root, "learning-pathways/activity-recover-google-docs-version.html"), "utf8");
+    assert.match(versionActivity, /activity-hero[\s\S]*?Your Mission/);
+    assert.match(versionActivity, /href="\/learning-pathways\/\?type=activity#card-activity-recover-google-docs-version"/);
+    assert.match(versionActivity, /href="\/learning-pathways\/lesson-project-management-backups\.html"/);
+    assert.match(versionActivity, /href="https:\/\/docs\.google\.com\/document\/d\/1VLH8P50NfXvnHghoaLc1JKMEaA2bIovJosbk4nDiwqw\/edit"/);
+    assert.deepEqual([...versionActivity.matchAll(/<h3>([^<]+)<\/h3>/g)].map((match) => match[1]),
+        ["Find the revision", "Decide how to recover it", "Recover and check", "Submit your evidence in Trello"]);
+    assert.match(versionActivity, /File &rarr; Version history &rarr; See version history/);
+    for (const clue of ["Lesson 10 is Stick Figure Animation", "Lesson 11 is Pivot Animator", "Lesson 12 is Flipbooks"]) {
+        assert.ok(versionActivity.includes(clue), `The activity includes ${clue}`);
+    }
+    assert.match(versionActivity, /Restore this version[\s\S]*?Make a copy[\s\S]*?before you act/);
+    assert.match(versionActivity, /Lesson 3 Trello card[\s\S]*?Original Animation Unit Plan[\s\S]*?Recovered Animation Unit Plan[\s\S]*?teacher can open/);
+    assert.doesNotMatch(versionActivity, /8 May 2024|4:25 pm/);
+    assert.ok(activities.some((card) => card.id === "activity-recover-google-docs-version"
+        && card.href === "/learning-pathways/activity-recover-google-docs-version.html"));
     assert.match(trelloLessonPage, /complete the practice board and move-the-card challenge, then use the activity checklist to record their Licence Kit test/);
     assert.match(trelloLessonPage, /Once the test is finished and its result is recorded, move the card to <strong>DONE<\/strong>, even if it uncovered a problem/);
     assert.match(trelloLessonPage, /first piece of evidence for the final <strong>Trello Report<\/strong>/);
@@ -626,7 +645,8 @@ async function main() {
         "lesson-decoding-binary", 1, "/learning-pathways/activity-decoding-binary.html"], ["activity-representing-images",
         "lesson-representing-images", 1, "/learning-pathways/activity-representing-images.html"], ["activity-number-system",
         "lesson-binary-piano", 1, "/learning-pathways/activity-number-system.html"], ["activity-trello-status",
-        "lesson-project-management-trello", 1, "/learning-pathways/activity-trello-status.html"]], "Lesson Activity cards for Lessons 1 and 2");
+        "lesson-project-management-trello", 1, "/learning-pathways/activity-trello-status.html"], ["activity-recover-google-docs-version",
+        "lesson-project-management-backups", 1, "/learning-pathways/activity-recover-google-docs-version.html"]], "Lesson Activity cards");
     const theoryPage = fs.readFileSync(path.join(root, "learning-pathways/activity-number-system.html"), "utf8");
     assert.match(theoryPage, /Copy the slide &ldquo;Number System&rdquo; into your exercise books\./);
     const slideUrl = "https://docs.google.com/presentation/d/1YbZAtEsO5TbZqk-vYyTw_zDAOSt7wcaAHf3zyJxBK7k/edit?usp=sharing#slide=id.g3129e50f88d_0_25";
@@ -819,11 +839,12 @@ async function main() {
     let testVersion20 = false;
     let testVersion21 = false;
     let testVersion22 = false;
+    let testVersion23 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 22;
+            seedVersion = 23;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -991,6 +1012,15 @@ async function main() {
                 stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
             }
             seedVersion = 22;
+        }
+        if (sql.includes("seed_version < 23") && seedVersion < 23 && testVersion23) {
+            assert.match(sql, /'project-management'[\s\S]*'unit'/);
+            const added = JSON.parse(params[0]);
+            assert.deepEqual(added.map((card) => card.id), ["activity-recover-google-docs-version"]);
+            if (stored.some((card) => card.id === "project-management" && card.cardType === "unit")) {
+                stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
+            }
+            seedVersion = 23;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -1301,6 +1331,23 @@ async function main() {
         assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample, projectManagementParent]),
             "Version 22 does not restore a later-deleted Trello activity");
         testVersion22 = false;
+        testVersion23 = true;
+        const versionHistoryActivity = activities.find((card) => card.id === "activity-recover-google-docs-version");
+        stored = [sample, projectManagementParent];
+        seedVersion = 22;
+        const versionPublished = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(versionPublished, normalizeCards([sample, projectManagementParent, versionHistoryActivity]));
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), versionPublished);
+        stored = [sample, projectManagementParent, { ...versionHistoryActivity, title: "Edited activity" }];
+        seedVersion = 22;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[2].title, "Edited activity");
+        stored = [sample];
+        seedVersion = 22;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]));
+        stored = [sample, projectManagementParent];
+        seedVersion = 23;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample, projectManagementParent]));
+        testVersion23 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;

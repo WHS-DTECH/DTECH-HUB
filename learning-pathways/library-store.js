@@ -92,7 +92,7 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
         if (!hasDatabase) return normalizeCards(JSON.parse(await fs.readFile(seedFile, "utf8")));
         await ensureSchema();
         const seed = normalizeCards(JSON.parse(await fs.readFile(seedFile, "utf8")));
-        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 22)
+        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 23)
             ON CONFLICT (id) DO NOTHING`, [JSON.stringify(seed)]);
         // Add the curriculum starter cards once without replacing existing cards or restoring later deletions.
         await pool.query(`UPDATE learning_pathways_library_store AS library
@@ -216,7 +216,7 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
                 )
             ), '[]'::jsonb), seed_version = 11, updated_at = NOW()
             WHERE id = 'default' AND seed_version < 11`,
-        [JSON.stringify(activities.filter((card) => !["activity-representing-images", "activity-trello-status"].includes(card.id)))]);
+        [JSON.stringify(activities.filter((card) => !["activity-representing-images", "activity-trello-status", "activity-recover-google-docs-version"].includes(card.id)))]);
         // Link a still-blank Encoding Binary lesson card to its Lesson page once.
         await pool.query(`UPDATE learning_pathways_library_store AS library
             SET cards = COALESCE((
@@ -385,6 +385,21 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
                 )
             ), '[]'::jsonb), seed_version = 22, updated_at = NOW()
             WHERE id = 'default' AND seed_version < 22`, [JSON.stringify(trelloStatusActivity)]);
+        // Add the version-history activity once when its Project Management unit exists.
+        const versionHistoryActivity = activities.filter((card) => card.id === "activity-recover-google-docs-version");
+        await pool.query(`UPDATE learning_pathways_library_store AS library
+            SET cards = library.cards || COALESCE((
+                SELECT jsonb_agg(activity.card)
+                FROM jsonb_array_elements($1::jsonb) AS activity(card)
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM jsonb_array_elements(library.cards) AS existing(card)
+                    WHERE existing.card ->> 'id' = activity.card ->> 'id'
+                ) AND EXISTS (
+                    SELECT 1 FROM jsonb_array_elements(library.cards) AS unit(card)
+                    WHERE unit.card ->> 'id' = 'project-management' AND unit.card ->> 'cardType' = 'unit'
+                )
+            ), '[]'::jsonb), seed_version = 23, updated_at = NOW()
+            WHERE id = 'default' AND seed_version < 23`, [JSON.stringify(versionHistoryActivity)]);
         const initialized = await pool.query("SELECT cards FROM learning_pathways_library_store WHERE id = 'default'");
         return normalizeCards(initialized.rows[0].cards);
     }
@@ -395,8 +410,8 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
             return;
         }
         await readCards();
-        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 22)
-            ON CONFLICT (id) DO UPDATE SET cards = EXCLUDED.cards, seed_version = 22, updated_at = NOW()`, [JSON.stringify(cards)]);
+        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 23)
+            ON CONFLICT (id) DO UPDATE SET cards = EXCLUDED.cards, seed_version = 23, updated_at = NOW()`, [JSON.stringify(cards)]);
     }
 
     const load = (admin) => async (_req, res) => {
