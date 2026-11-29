@@ -1440,22 +1440,6 @@
                         <p id="task-list-outcome-saved-version"></p>
                         <p id="task-list-outcome-status" role="status" aria-live="polite"></p>
                     </aside>
-                    <hr class="task-list-final-divider">
-                    <aside class="task-list-documentation-card task-list-outcome-card" aria-labelledby="task-list-trello-report-title">
-                        <p class="section-kicker">STAGE 3</p>
-                        <h2 id="task-list-trello-report-title">Trello Report</h2>
-                        <label for="task-list-trello-report-board">Trello board</label>
-                        <select id="task-list-trello-report-board" disabled><option value="">Loading boards...</option></select>
-                        <div class="task-list-documentation-actions">
-                            <button type="button" class="task-list-sync-drive-btn" id="task-list-trello-report-connect" hidden>Connect Trello Account</button>
-                            <button type="button" class="task-list-sync-drive-btn" id="task-list-trello-report-generate" disabled>Download Trello report</button>
-                            <button type="button" class="task-list-sync-drive-btn" id="task-list-trello-report-retry" hidden disabled>Retry Google Drive save</button>
-                            <a id="task-list-trello-report-open" target="_blank" rel="noopener noreferrer" hidden>Open saved Trello report</a>
-                        </div>
-                        <p id="task-list-trello-report-version"></p>
-                        <p id="task-list-trello-report-status" role="status" aria-live="polite"></p>
-                    </aside>
-                    <hr class="task-list-final-divider">
                     <aside class="task-list-documentation-card" aria-labelledby="task-list-additional-slideshows-title">
                         <p class="section-kicker">STAGE 6</p>
                         <h2 id="task-list-additional-slideshows-title">Additional Slideshows</h2>
@@ -1537,6 +1521,21 @@
                             <p class="task-list-slide-set-status">Recognized slide titles will be linked to their matching Task List items.</p>
                         </details>
                         <div id="task-list-checklist" class="task-list-checklist-grid"></div>
+                        <aside class="task-list-documentation-card task-list-outcome-card" id="task-list-trello-report-card" aria-labelledby="task-list-trello-report-title" hidden>
+                            <p class="section-kicker" id="task-list-trello-report-kicker">STAGE 3</p>
+                            <h2 id="task-list-trello-report-title">Trello Report</h2>
+                            <p id="task-list-trello-report-practice-note" class="task-list-link-meta" hidden>Create a practice report to download a PDF and save it for your DTECH Lead Teacher. It is separate from the final Project Management submission and is not included in the SeniorDTECH Final Submission Package.</p>
+                            <label for="task-list-trello-report-board">Trello board</label>
+                            <select id="task-list-trello-report-board" disabled><option value="">Loading boards...</option></select>
+                            <div class="task-list-documentation-actions">
+                                <button type="button" class="task-list-sync-drive-btn" id="task-list-trello-report-connect" hidden>Connect Trello Account</button>
+                                <button type="button" class="task-list-sync-drive-btn" id="task-list-trello-report-generate" disabled>Download Trello report</button>
+                                <button type="button" class="task-list-sync-drive-btn" id="task-list-trello-report-retry" hidden disabled>Retry Google Drive save</button>
+                                <a id="task-list-trello-report-open" target="_blank" rel="noopener noreferrer" hidden>Open saved Trello report</a>
+                            </div>
+                            <p id="task-list-trello-report-version"></p>
+                            <p id="task-list-trello-report-status" role="status" aria-live="polite"></p>
+                        </aside>
                     </section>
                     </div>
                     </div>
@@ -1547,6 +1546,6 @@
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="script.js"></script>
-    <script src="task-list.js?v=middle-decomposition-four-1"></script>
+    <script src="task-list.js?v=middle-trello-practice-report-1"></script>
 </body>
 </html>

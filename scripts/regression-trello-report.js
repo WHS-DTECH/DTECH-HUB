@@ -34,6 +34,23 @@ async function testPdfAndStore() {
     for (const text of [board.name, "TRELLO BOARD REPORT", email, "Survey client using Google Form", "Folder organisation", "List: To Do", "Due: Not set", "Page 2 of 2"]) assert.ok(pdf.text.includes(text), text);
     assert.ok(!pdf.text.includes("1970"));
   } finally { await parser.destroy(); }
+  const practicePdf = await report.createTrelloReportPdf({ ...options, practice: true });
+  const practiceParser = new PDFParse({ data: practicePdf, verbosity: 0 });
+  try {
+    const pdf = await practiceParser.getText();
+    assert.ok(pdf.text.includes("TRELLO REPORT - PRACTICE SUBMISSION (NOT FINAL)"));
+    assert.ok(!pdf.text.includes("TRELLO BOARD REPORT"));
+  } finally { await practiceParser.destroy(); }
+  const smallBoardPdf = await report.createTrelloReportPdf({
+    ...options,
+    lists: [{ id: "todo", name: "TODO", pos: 1 }, { id: "doing", name: "DOING", pos: 2 }, { id: "done", name: "DONE", pos: 3 }],
+    cards: [{ ...cards[0], idList: "todo", name: "Test the Trello Licence Kit", desc: "Pass: all steps worked." }]
+  });
+  const smallBoardParser = new PDFParse({ data: smallBoardPdf, verbosity: 0 });
+  try {
+    const pdf = await smallBoardParser.getText();
+    for (const text of ["Test the Trello Licence Kit", "TODO: 1 card", "DOING: 0 cards", "DONE: 0 cards"]) assert.ok(pdf.text.includes(text), text);
+  } finally { await smallBoardParser.destroy(); }
   const longPdf = await report.createTrelloReportPdf({ ...options, cards: [{ ...cards[0], desc: `${"Detailed project evidence. ".repeat(900)} END_OF_DESCRIPTION`, closed: true, due: "2026-11-01T00:00:00Z" }] });
   const longParser = new PDFParse({ data: longPdf, verbosity: 0 });
   try {
@@ -56,20 +73,56 @@ async function testPdfAndStore() {
   assert.throws(() => store.read(second.snapshotId, email, "49"), /expired/);
 }
 
+async function testSavedRecordIsolation() {
+  const source = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  let queryValues = null;
+  const context = vm.createContext({
+    hasDatabase: true,
+    DOCUMENTATION_TEMPLATE_ID: "submission-documentation-deck",
+    additionalSlideshowId: () => "",
+    pool: { query: async (_query, values) => { queryValues = values; } }
+  });
+  const start = source.indexOf("async function recordTemplateCopyInDb(");
+  const end = source.indexOf("async function canManagePracticalSchedule(", start);
+  vm.runInContext(source.slice(start, end), context);
+  await context.recordTemplateCopyInDb("49", email, {
+    templateId: "practice-trello-report",
+    templateTitle: "Trello Report Practice Submission",
+    practiceSubmission: false,
+    fileName: "Trello-Report-Practice.pdf",
+    fileUrl: "https://drive.google.com/file/d/practice/view",
+    trelloReport: { boardId: board.id, boardName: board.name, generatedAt: "2026-10-22T00:00:00Z", bytes: 42 }
+  });
+  const practice = JSON.parse(queryValues[3]);
+  assert.equal(practice.templateId, "practice-trello-report");
+  assert.equal(practice.practiceSubmission, true, "The server normalizes the practice marker instead of trusting client input");
+  assert.equal(practice.trelloReport.boardId, board.id);
+  await context.recordTemplateCopyInDb("49", email, { templateId: "submission-trello-report", fileUrl: "https://drive.google.com/file/d/final/view" });
+  const final = JSON.parse(queryValues[3]);
+  assert.equal(final.templateId, "submission-trello-report");
+  assert.equal(final.practiceSubmission, undefined, "Senior final reports retain their existing record shape");
+}
+
 async function testEndpoints() {
   const source = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const handlers = new Map();
   let allocation = { standard_1: "91907", standard_2: "91897", evidence_steps: evidence, template_copies: [] };
   let connected = true;
+  let programmeFolder = "SeniorDTECH";
   let ownerEmail = email;
   let existingFile = null;
   const uploads = [];
   const records = [];
+  const permissionGrants = [];
   const context = vm.createContext({
     ...report, outcomeRepositories, createOutcomeArchiveStore, createGithubZipSizeReader, createDriveResumableUploader, createHash,
     GITHUB_TOKEN: "configured", SCHOOL_EMAIL_DOMAIN: "westlandhigh.school.nz", hasDatabase: true,
     normalizeEmail: (value) => String(value || "").trim().toLowerCase(), getRequestUserEmail: (req) => req.email,
-    getStudentProgrammeFolder: async () => "SeniorDTECH", normalizeEvidenceStepsPayload: (value) => value,
+    getStudentProgrammeFolder: async () => programmeFolder, normalizeEvidenceStepsPayload: (value) => value,
+    getStudentTaskListDriveFolder: async () => ({ folderId: "middle-project", folderName: "MDTECH Project", programmeFolder }),
+    getPracticalSkillsCertificateTeacherRecipients: async () => ["teacher@westlandhigh.school.nz"],
+    isSchoolEmail: (value) => String(value || "").endsWith("@westlandhigh.school.nz"),
+    withFinalOutcomeLock: async (_key, work) => work(),
     pool: { query: async () => ({ rows: allocation ? [allocation] : [] }) },
     app: { get: (url, handler) => handlers.set(`GET ${url}`, handler), post: (url, handler) => handlers.set(`POST ${url}`, handler) },
     requireActivityWriteAccess: (_req, _res, next) => next(),
@@ -83,10 +136,21 @@ async function testEndpoints() {
     githubApiRequest() {}, withResearchReportLock: async (_key, work) => work(),
     verifyDriveTokenForStudent: async (token, student) => { assert.equal(token, "student-drive-token"); assert.equal(student, email); },
     resolveStudentDriveSetupState: async () => ({ processAssessmentFolderId: "folder" }),
-    driveApiRequest: async (url) => url.endsWith("/folder")
-      ? { id: "folder", name: "Process Assessment", mimeType: "application/vnd.google-apps.folder", owners: [{ emailAddress: ownerEmail }], parents: ["senior"] }
-      : url.endsWith("/existing-pdf") ? { mimeType: "application/pdf", size: uploads[0].buffer.length, md5Checksum: createHash("md5").update(uploads[0].buffer).digest("hex") }
-        : { id: "senior", name: "SeniorDTECH" },
+    driveApiRequest: async (url, options = {}) => {
+      if (url.endsWith("/uploaded-pdf/permissions")) {
+        if (options.method === "POST") {
+          permissionGrants.push({ fileId: "uploaded-pdf", ...options.body });
+          return { id: "teacher-permission", ...options.body };
+        }
+        return { permissions: [] };
+      }
+      if (url.endsWith("/uploaded-pdf")) return { id: "uploaded-pdf", trashed: false, capabilities: { canShare: true } };
+      if (url.endsWith("/folder")) return { id: "folder", name: "Process Assessment", mimeType: "application/vnd.google-apps.folder", owners: [{ emailAddress: ownerEmail }], parents: ["senior"] };
+      if (url.endsWith("/middle-project")) return { id: "middle-project", name: "MDTECH Project", mimeType: "application/vnd.google-apps.folder", owners: [{ emailAddress: ownerEmail }], parents: ["middle-parent"] };
+      if (url.endsWith("/middle-parent")) return { id: "middle-parent", name: "MiddleDTECH" };
+      if (url.endsWith("/existing-pdf")) return { mimeType: "application/pdf", size: uploads[0].buffer.length, md5Checksum: createHash("md5").update(uploads[0].buffer).digest("hex") };
+      return { id: "senior", name: "SeniorDTECH" };
+    },
     driveFindFileByNameInFolder: async () => existingFile,
     driveUploadBinaryFile: async (options) => { uploads.push(options); return { id: "uploaded-pdf" }; },
     buildDriveFolderUrlFromId: (id) => `https://drive.google.com/drive/folders/${id}`,
@@ -94,6 +158,12 @@ async function testEndpoints() {
   });
   const start = source.indexOf("const trelloReportStore = ");
   const end = source.indexOf("// Public-repo-only analysis:", start);
+  const middleFolderStart = source.indexOf("async function resolveOwnedMiddleTaskListFolder(");
+  const middleFolderEnd = source.indexOf("async function loadFinalOutcomeContext(", middleFolderStart);
+  programmeFolder = "MiddleDTECH";
+  vm.runInContext(source.slice(middleFolderStart, middleFolderEnd), context);
+  assert.equal(await context.resolveOwnedMiddleTaskListFolder(email, "student-drive-token"), "middle-project");
+  programmeFolder = "SeniorDTECH";
   vm.runInContext(source.slice(start, end), context);
   const request = async (method, body = {}, identity = email) => {
     const res = { statusCode: 200, headers: {}, set(key, value) { this.headers[key] = value; return this; }, status(code) { this.statusCode = code; return this; },
@@ -113,6 +183,10 @@ async function testEndpoints() {
   const prepared = await request("POST", { action: "prepare", boardId: board.id });
   assert.equal(prepared.statusCode, 200);
   const snapshotId = prepared.body.snapshot.snapshotId;
+  programmeFolder = "MiddleDTECH";
+  assert.equal((await request("POST", { action: "save", snapshotId, driveAccessToken: "student-drive-token" })).statusCode, 409,
+    "A Senior report preview cannot be saved as a MiddleDTECH practice submission");
+  programmeFolder = "SeniorDTECH";
   const download = await request("POST", { action: "download", snapshotId });
   assert.equal(download.contentType, "application/pdf");
   assert.equal(download.body.subarray(0, 4).toString(), "%PDF");
@@ -130,6 +204,48 @@ async function testEndpoints() {
   assert.equal(uploads.length, 1);
   allocation.template_copies = [records[0]];
   assert.equal((await request("GET")).body.saved.trelloReport.boardName, board.name);
+  const seniorSaved = records[0];
+  programmeFolder = "MiddleDTECH";
+  ownerEmail = "teacher@westlandhigh.school.nz";
+  const middleLoaded = await request("GET");
+  assert.equal(middleLoaded.statusCode, 200);
+  assert.equal(middleLoaded.body.practice, true);
+  assert.equal(middleLoaded.body.saved, null, "A MiddleDTECH practice report cannot load the Senior final report record");
+  const middlePrepared = await request("POST", { action: "prepare", boardId: board.id });
+  assert.equal(middlePrepared.statusCode, 200);
+  const middleSnapshotId = middlePrepared.body.snapshot.snapshotId;
+  programmeFolder = "SeniorDTECH";
+  assert.equal((await request("POST", { action: "save", snapshotId: middleSnapshotId, driveAccessToken: "student-drive-token" })).statusCode, 409,
+    "A MiddleDTECH practice preview cannot be saved as a Senior final report");
+  programmeFolder = "MiddleDTECH";
+  const middleDownload = await request("POST", { action: "download", snapshotId: middleSnapshotId });
+  const middleParser = new PDFParse({ data: middleDownload.body, verbosity: 0 });
+  try {
+    assert.ok((await middleParser.getText()).text.includes("PRACTICE SUBMISSION (NOT FINAL)"));
+  } finally { await middleParser.destroy(); }
+  const beforeMiddleSaveUploads = uploads.length;
+  assert.equal((await request("POST", { action: "save", snapshotId: middleSnapshotId, driveAccessToken: "student-drive-token" })).statusCode, 409);
+  assert.equal(uploads.length, beforeMiddleSaveUploads, "A report cannot save into a folder owned by someone else");
+  ownerEmail = email;
+  existingFile = null;
+  const middleSaved = await request("POST", { action: "save", snapshotId: middleSnapshotId, driveAccessToken: "student-drive-token" });
+  assert.equal(middleSaved.statusCode, 200);
+  assert.equal(uploads[1].folderId, "middle-project");
+  assert.match(middleSaved.body.saved.fileName, /Trello-Report-Practice/);
+  const practiceSavedRecord = records[records.length - 1];
+  assert.equal(practiceSavedRecord.templateId, "practice-trello-report");
+  assert.equal(practiceSavedRecord.practiceSubmission, true);
+  assert.equal(middleSaved.body.saved.practiceSubmission, true);
+  assert.deepEqual(permissionGrants, [{ fileId: "uploaded-pdf", type: "user", role: "reader", emailAddress: "teacher@westlandhigh.school.nz" }],
+    "Practice PDFs are shared read-only with the designated DTECH Lead Teacher");
+  allocation.template_copies = [seniorSaved, practiceSavedRecord];
+  assert.equal((await request("GET")).body.saved.templateId, "practice-trello-report");
+  programmeFolder = "SeniorDTECH";
+  assert.equal((await request("GET")).body.saved.templateId, "submission-trello-report");
+  assert.equal(allocation.template_copies.length, 2, "Saving a practice report preserves the separate final report");
+  programmeFolder = "Other";
+  assert.equal((await request("GET")).statusCode, 403);
+  programmeFolder = "SeniorDTECH";
   allocation.evidence_steps = [];
   assert.equal((await request("POST", { action: "download", snapshotId })).statusCode, 409);
   allocation = null;
@@ -146,14 +262,15 @@ async function testFrontend() {
     createElement: makeElement, body: makeElement()
   };
   const snapshot = { snapshotId: "pdf-preview", boardId: board.id, fileName: "trello-report.pdf", expiresAt: Date.now() + 900000 };
-  const saved = { fileUrl: "https://drive.google.com/file/d/trello-pdf/view", trelloReport: { boardName: board.name, generatedAt: "2026-10-22T00:00:00Z" } };
+  let saved = { fileUrl: "https://drive.google.com/file/d/trello-pdf/view", trelloReport: { boardName: board.name, generatedAt: "2026-10-22T00:00:00Z" } };
   let connected = true;
   let boards = [board];
+  let practice = false;
   let failSave = false;
   const actions = [];
   const taskListState = { selectedId: "49", allItems: [{ id: "49" }], trelloReportBusy: false };
   const context = vm.createContext({
-    taskListState, document, isSeniorSubmissionTask: () => true, buildTaskListHeaders: (headers) => headers,
+    taskListState, document, isSeniorSubmissionTask: () => true, isTrelloReportTask: () => true, buildTaskListHeaders: (headers) => headers,
     loadJson: async (_url, options = {}) => {
       const body = options.body ? JSON.parse(options.body) : {};
       if (body.action) actions.push(body.action);
@@ -163,7 +280,7 @@ async function testFrontend() {
         if (failSave) throw new Error("Drive upload unavailable");
         return { saved };
       }
-      return { boards, connected, saved };
+      return { boards, connected, saved, practice };
     },
     fetch: async (_url, options) => { actions.push("download"); assert.equal(JSON.parse(options.body).snapshotId, snapshot.snapshotId); return { ok: true, blob: async () => Buffer.from("%PDF") }; },
     requestHubDriveAccessToken: async () => { actions.push("permission"); return { access_token: "student-drive-token" }; },
@@ -200,12 +317,59 @@ async function testFrontend() {
   boards = [];
   await context.loadTrelloReport({ id: "49" });
   assert.equal(document.querySelector("#task-list-trello-report-connect").hidden, false);
+  connected = true;
+  boards = [board];
+  practice = true;
+  snapshot.expiresAt = Date.now() + 900000;
+  saved = { fileUrl: "https://drive.google.com/file/d/practice-pdf/view", trelloReport: { boardName: board.name, generatedAt: "2026-10-22T00:00:00Z" } };
+  await context.loadTrelloReport({ id: "49" });
+  assert.equal(document.querySelector("#task-list-trello-report-practice-note").hidden, false);
+  assert.equal(document.querySelector("#task-list-trello-report-kicker").textContent, "PRACTICE SUBMISSION");
+  assert.equal(document.querySelector("#task-list-trello-report-generate").textContent, "Create practice submission");
+  actions.length = 0;
+  await context.handleTrelloReportAction("generate");
+  assert.match(taskListState.trelloReport.message, /Practice submission received and saved to MDTECH Project/);
+}
+
+function testTeacherPracticeReportRetrieval() {
+  const source = fs.readFileSync(path.join(__dirname, "..", "teacher-view.js"), "utf8");
+  const host = { children: [], replaceChildren() { this.children = []; }, append(child) { this.children.push(child); } };
+  const makeElement = () => ({ children: [], textContent: "", append(child) { this.children.push(child); } });
+  const context = vm.createContext({
+    practiceTrelloReportsHost: host,
+    document: { createElement: makeElement }
+  });
+  const start = source.indexOf("function renderPracticeTrelloReports(");
+  const end = source.indexOf("async function renderNzqaStandardsSnapshot(", start);
+  vm.runInContext(source.slice(start, end), context);
+  context.renderPracticeTrelloReports([{
+    project_id: "49",
+    project_name: "Trello Lesson 1",
+    students: [{
+      email,
+      template_copies: [
+        { templateId: "submission-trello-report", fileUrl: "https://drive.google.com/file/d/final/view" },
+        { templateId: "practice-trello-report", practiceSubmission: true, fileUrl: "https://drive.google.com/file/d/practice-pdf/view",
+          trelloReport: { boardName: board.name, generatedAt: "2026-10-22T00:00:00Z" } }
+      ]
+    }]
+  }], new Map([["49", { name: "Trello Lesson 1" }]]));
+  assert.equal(host.children.length, 1, "Only practice records are shown in the teacher practice-submissions list");
+  const card = host.children[0];
+  assert.ok(card.children.some((child) => child.textContent.includes("Practice submission")));
+  assert.ok(card.children.some((child) => child.textContent.includes(email)));
+  assert.ok(card.children.some((child) => child.textContent.includes(board.name)));
+  assert.equal(card.children[card.children.length - 1].href, "https://drive.google.com/file/d/practice-pdf/view");
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /'template_copies', pi\.template_copies/,
+    "The teacher-only project-interest response includes saved report records");
 }
 
 async function main() {
   await testPdfAndStore();
+  await testSavedRecordIsolation();
   await testEndpoints();
   await testFrontend();
+  testTeacherPracticeReportRetrieval();
   console.log("Trello report regressions passed.");
 }
 

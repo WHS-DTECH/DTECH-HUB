@@ -43,6 +43,7 @@ async function fixture() {
       { templateId: "submission-documentation-pdf", fileUrl: fileUrl("documentation-pdf"), pdfExport: { sourcePresentationId: "documentation-slides", sourceVersion: "5", sourceModifiedTime: date, bytes: binaries.get("documentation-pdf").length } },
       { templateId: "final-digital-outcome-zip", fileUrl: fileUrl("outcome-zip"), finalOutcome: { repositoryUrl, commitSha: sha, bytes: binaries.get("outcome-zip").length } },
       { templateId: "submission-trello-report", fileUrl: fileUrl("trello-pdf"), trelloReport: { boardId: "board12345678", generatedAt: date, bytes: binaries.get("trello-pdf").length } },
+      { templateId: "practice-trello-report", practiceSubmission: true, fileUrl: fileUrl("practice-pdf"), trelloReport: { boardId: "board12345678", generatedAt: date } },
       { templateId: "submission-additional-slideshows-answer", additionalSlideshows: { answer: "no" } }
     ] };
   context.copies.forEach((record) => {
@@ -80,6 +81,9 @@ async function testPlanAndArchive() {
   assert.equal(plan.manifest.length, 4);
   assert.equal(plan.components.find((entry) => entry.key === "additional-slideshows-answer").displayStatus, "No");
   assert.equal(plan.components.find((entry) => entry.key === "additional-slideshows-pdf").displayStatus, "Not needed");
+  assert.equal(plan.components.find((entry) => entry.key === "trello").fileId, "trello-pdf",
+    "The final package uses only the Senior final-report record, not the separate MiddleDTECH practice report");
+  assert.ok(!plan.manifest.some((entry) => entry.entryName.includes("practice")));
   data.context.copies = data.context.copies.filter((copy) => copy.templateId !== "submission-additional-slideshows-answer");
   const unanswered = await data.inspect();
   assert.equal(unanswered.ready, false, "The Final Package requires an explicit Stage 6 answer");

@@ -6662,7 +6662,7 @@ async function recordTemplateCopyInDb(projectId, studentEmail, entry) {
         md5Checksum: String(entry?.finalOutcome?.md5Checksum || "")
       }
     } : {}),
-    ...(entry?.templateId === "submission-trello-report" ? {
+    ...(["submission-trello-report", "practice-trello-report"].includes(entry?.templateId) ? {
       trelloReport: {
         boardId: String(entry?.trelloReport?.boardId || ""),
         boardName: String(entry?.trelloReport?.boardName || "").slice(0, 512),
@@ -6672,6 +6672,7 @@ async function recordTemplateCopyInDb(projectId, studentEmail, entry) {
         bytes: Number(entry?.trelloReport?.bytes || 0)
       }
     } : {}),
+    ...(entry?.templateId === "practice-trello-report" ? { practiceSubmission: true } : {}),
     ...(entry?.templateId === DOCUMENTATION_TEMPLATE_ID ? {
       documentation: {
         mode: entry?.documentation?.mode === "linked" ? "linked" : "existing",
@@ -14238,6 +14239,7 @@ app.get("/api/project-interests", requireActivityWriteAccess, async (_req, res) 
             'standard_1', pi.standard_1,
             'standard_2', pi.standard_2,
             'digital_media_type', pi.digital_media_type,
+            'template_copies', pi.template_copies,
             'created_at', pi.created_at
           )
         ) FILTER (WHERE pi.student_email IS NOT NULL) AS students
@@ -18494,20 +18496,38 @@ async function validateRawFileViaW3C(rawUrl, type) {
 
 const trelloReportStore = createTrelloReportStore();
 
-async function loadFinalTrelloContext(req) {
-  const context = await loadFinalOutcomeContext(req);
-  const sources = trelloReportSources(context.evidence);
-  const connection = await getStoredTrelloConnection(context.email);
-  const saved = context.copies.find((entry) => entry?.templateId === "submission-trello-report") || null;
+async function loadTrelloReportContext(req) {
+  const email = normalizeEmail(getRequestUserEmail(req));
+  if (!email || !email.endsWith(`@${SCHOOL_EMAIL_DOMAIN}`)) throw Object.assign(new Error("School sign-in required."), { status: 401 });
+  const activityId = String(req.params.id || "");
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(activityId)) throw Object.assign(new Error("A valid Task List item is required."), { status: 400 });
+  const programmeFolder = await getStudentProgrammeFolder(email);
+  if (!["SeniorDTECH", "MiddleDTECH"].includes(programmeFolder)) {
+    throw Object.assign(new Error("The Trello Report is available to MiddleDTECH and SeniorDTECH students."), { status: 403 });
+  }
+  if (!hasDatabase) throw Object.assign(new Error("Trello Report submissions require the Task List database."), { status: 503 });
+  const result = await pool.query(
+    "SELECT evidence_steps, template_copies FROM project_interests WHERE project_id = $1 AND student_email = $2 LIMIT 1",
+    [activityId, email]
+  );
+  const allocation = result.rows?.[0];
+  if (!allocation) throw Object.assign(new Error("Student Task List allocation not found."), { status: 404 });
+  const evidence = normalizeEvidenceStepsPayload(allocation.evidence_steps);
+  const copies = Array.isArray(allocation.template_copies) ? allocation.template_copies : [];
+  const practice = programmeFolder === "MiddleDTECH";
+  const savedTemplateId = practice ? "practice-trello-report" : "submission-trello-report";
+  const sources = trelloReportSources(evidence);
+  const connection = await getStoredTrelloConnection(email);
+  const saved = copies.find((entry) => entry?.templateId === savedTemplateId) || null;
   const connected = Boolean(connection?.trello_token);
   const boards = connected && sources.length ? await resolveReportBoards(sources, connection.trello_token, trelloApiRequest) : [];
-  return { ...context, boards, connected, saved, token: connection?.trello_token || "" };
+  return { email, activityId, evidence, copies, boards, connected, saved, token: connection?.trello_token || "", practice };
 }
 
 app.get("/api/activities/:id/trello-report", async (req, res) => {
   try {
-    const context = await loadFinalTrelloContext(req);
-    res.set("Cache-Control", "no-store").json({ boards: context.boards, connected: context.connected, saved: context.saved });
+    const context = await loadTrelloReportContext(req);
+    res.set("Cache-Control", "no-store").json({ boards: context.boards, connected: context.connected, saved: context.saved, practice: context.practice });
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message || "Could not load your Trello report." });
   }
@@ -18515,7 +18535,7 @@ app.get("/api/activities/:id/trello-report", async (req, res) => {
 
 app.post("/api/activities/:id/trello-report", async (req, res) => {
   try {
-    const context = await loadFinalTrelloContext(req);
+    const context = await loadTrelloReportContext(req);
     const { email, activityId } = context;
     if (!context.connected) throw Object.assign(new Error("Connect your Trello account first."), { status: 409 });
     const action = String(req.body?.action || "");
@@ -18530,8 +18550,8 @@ app.post("/api/activities/:id/trello-report", async (req, res) => {
         const cards = await trelloApiRequest(`/boards/${encodeURIComponent(board.id)}/cards`, {
           token: context.token, query: { filter: "all", fields: "id,idList,name,desc,url,pos,closed,due,dueComplete,start,dateLastActivity,labels" }
         });
-        const buffer = await createTrelloReportPdf({ board, lists, cards, email, activityId, generatedAt });
-        return trelloReportStore.save({ email, activityId, board, buffer, generatedAt });
+        const buffer = await createTrelloReportPdf({ board, lists, cards, email, activityId, generatedAt, practice: context.practice });
+        return trelloReportStore.save({ email, activityId, board, buffer, generatedAt, practice: context.practice });
       });
       res.json({ snapshot });
       return;
@@ -18539,6 +18559,9 @@ app.post("/api/activities/:id/trello-report", async (req, res) => {
     if (!["download", "save"].includes(action)) throw Object.assign(new Error("Choose a valid report action."), { status: 400 });
     const report = trelloReportStore.read(req.body?.snapshotId, email, activityId);
     if (!context.boards.some((board) => board.id === report.boardId)) throw Object.assign(new Error("This board is no longer linked to your assessment."), { status: 409 });
+    if (action === "save" && Boolean(report.practice) !== context.practice) {
+      throw Object.assign(new Error("Your DTECH course changed after this report was generated. Generate the report again before saving."), { status: 409 });
+    }
     if (action === "download") {
       res.set("Content-Disposition", `attachment; filename="${report.fileName}"`).type("application/pdf").send(report.buffer);
       return;
@@ -18546,8 +18569,10 @@ app.post("/api/activities/:id/trello-report", async (req, res) => {
     const token = String(req.body?.driveAccessToken || "").trim();
     if (!token) throw Object.assign(new Error("Google Drive permission is required."), { status: 400 });
     await verifyDriveTokenForStudent(token, email);
-    const result = await withFinalOutcomeLock(`${email}:${activityId}:trello-report-save`, async () => {
-      const folderId = await resolveOwnedFinalPreparationFolder(email, token);
+    const result = await withFinalOutcomeLock(`${email}:${activityId}:${context.practice ? "trello-practice-report" : "trello-report"}-save`, async () => {
+      const folderId = context.practice
+        ? await resolveOwnedMiddleTaskListFolder(email, token)
+        : await resolveOwnedFinalPreparationFolder(email, token);
       let file = await driveFindFileByNameInFolder(folderId, report.fileName, token);
       const reused = Boolean(file);
       if (file) {
@@ -18560,10 +18585,15 @@ app.post("/api/activities/:id/trello-report", async (req, res) => {
         }
       }
       if (!file) file = await driveUploadBinaryFile({ accessToken: token, folderId, fileName: report.fileName, mimeType: "application/pdf", buffer: report.buffer });
+      if (context.practice) await shareTrelloReportWithLeadTeachers(file.id, email, token);
+      const folderUrl = buildDriveFolderUrlFromId(folderId);
       const saved = {
-        templateId: "submission-trello-report", templateTitle: "Trello Board Report", fileName: report.fileName,
+        templateId: context.practice ? "practice-trello-report" : "submission-trello-report",
+        templateTitle: context.practice ? "Trello Report Practice Submission" : "Trello Board Report",
+        ...(context.practice ? { practiceSubmission: true, destinationFolderId: folderId, destinationFolderUrl: folderUrl }
+          : { processAssessmentFolderUrl: folderUrl }),
+        fileName: report.fileName,
         fileUrl: `https://drive.google.com/file/d/${encodeURIComponent(file.id)}/view`,
-        processAssessmentFolderUrl: buildDriveFolderUrlFromId(folderId),
         trelloReport: { boardId: report.boardId, boardName: report.boardName, boardUrl: report.boardUrl, generatedAt: report.generatedAt, bytes: report.bytes, md5Checksum: createHash("md5").update(report.buffer).digest("hex") }
       };
       await recordTemplateCopyInDb(activityId, email, saved);
@@ -18794,6 +18824,82 @@ async function resolveOwnedFinalPreparationFolder(email, token) {
     throw Object.assign(new Error("The Process Assessment folder must be inside SeniorDTECH."), { status: 409 });
   }
   return folderId;
+}
+
+async function resolveOwnedMiddleTaskListFolder(email, token) {
+  const taskFolder = await getStudentTaskListDriveFolder(email);
+  if (taskFolder?.programmeFolder !== "MiddleDTECH" || !taskFolder.folderId) {
+    throw Object.assign(new Error("Set up your MiddleDTECH MDTECH Project folder first."), { status: 409 });
+  }
+  const folderId = taskFolder.folderId;
+  const folder = await driveApiRequest(`/files/${encodeURIComponent(folderId)}`, {
+    accessToken: token, queryParams: { fields: "id,name,mimeType,trashed,owners(emailAddress),parents" }
+  });
+  if (folder.trashed || folder.name !== "MDTECH Project" || folder.mimeType !== "application/vnd.google-apps.folder"
+    || !folder.owners?.some((owner) => normalizeEmail(owner.emailAddress) === email)) {
+    throw Object.assign(new Error("Use your own MiddleDTECH/MDTECH Project folder."), { status: 409 });
+  }
+  const parents = await Promise.all((folder.parents || []).slice(0, 10).map((id) => driveApiRequest(`/files/${encodeURIComponent(id)}`, {
+    accessToken: token, queryParams: { fields: "id,name,trashed" }
+  })));
+  if (!parents.some((parent) => parent.name === "MiddleDTECH" && !parent.trashed)) {
+    throw Object.assign(new Error("The MDTECH Project folder must be inside MiddleDTECH."), { status: 409 });
+  }
+  return folderId;
+}
+
+async function shareTrelloReportWithLeadTeachers(fileId, studentEmail, token) {
+  let configuredTeachers;
+  try {
+    configuredTeachers = await getPracticalSkillsCertificateTeacherRecipients({ strict: true });
+  } catch (error) {
+    console.error("[trello-report] Could not load DTECH Lead Teacher recipients:", error.message);
+    throw Object.assign(new Error("Teacher access could not be verified. Ask an administrator to check DTECH Lead Teacher settings."), { status: 503 });
+  }
+  const teachers = [...new Set((Array.isArray(configuredTeachers) ? configuredTeachers : []).map(normalizeEmail))]
+    .filter((email) => email && email !== studentEmail && isSchoolEmail(email));
+  if (!teachers.length) {
+    throw Object.assign(new Error("No DTECH Lead Teacher is configured to receive this practice report."), { status: 503 });
+  }
+
+  const filePath = `/files/${encodeURIComponent(fileId)}`;
+  const file = await driveApiRequest(filePath, {
+    accessToken: token, queryParams: { fields: "id,trashed,capabilities(canShare)", supportsAllDrives: true }
+  });
+  if (file.id !== fileId || file.trashed) {
+    throw Object.assign(new Error("The saved practice report could not be verified in Google Drive."), { status: 502 });
+  }
+
+  let permissions = [];
+  let pageToken = "";
+  do {
+    const page = await driveApiRequest(`${filePath}/permissions`, {
+      accessToken: token,
+      queryParams: { fields: "nextPageToken,permissions(id,type,role,emailAddress)", pageSize: 100, supportsAllDrives: true, ...(pageToken ? { pageToken } : {}) }
+    });
+    if (!Array.isArray(page.permissions)) throw Object.assign(new Error("Google Drive returned an invalid permissions response."), { status: 502 });
+    permissions.push(...page.permissions);
+    pageToken = String(page.nextPageToken || "");
+  } while (pageToken);
+
+  for (const teacherEmail of teachers) {
+    const existing = permissions.find((permission) => permission.type === "user"
+      && normalizeEmail(permission.emailAddress) === teacherEmail
+      && ["reader", "commenter", "writer", "owner", "organizer", "fileOrganizer"].includes(String(permission.role || "").toLowerCase()));
+    if (existing) continue;
+    if (!file.capabilities?.canShare) {
+      throw Object.assign(new Error("Your Google Drive account cannot share the practice report with its teacher. Ask the report owner to grant the DTECH Lead Teacher access."), { status: 403 });
+    }
+    const permission = await driveApiRequest(`${filePath}/permissions`, {
+      accessToken: token, method: "POST",
+      queryParams: { supportsAllDrives: true, sendNotificationEmail: false, fields: "id,type,role,emailAddress" },
+      body: { type: "user", role: "reader", emailAddress: teacherEmail }
+    });
+    if (!permission.id || permission.type !== "user" || permission.role !== "reader" || normalizeEmail(permission.emailAddress) !== teacherEmail) {
+      throw Object.assign(new Error("Google Drive did not confirm teacher access to the practice report."), { status: 502 });
+    }
+    permissions.push(permission);
+  }
 }
 
 async function loadFinalOutcomeContext(req) {

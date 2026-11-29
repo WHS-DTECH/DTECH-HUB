@@ -10,6 +10,7 @@ const activityPage = read("learning-pathways/activity-trello-status.html");
 const activityScript = read("learning-pathways/activity-trello-status.js");
 const guidePage = read("practical-skills/trello-licence-kit.html");
 const lessonPage = read("learning-pathways/lesson-project-management-trello.html");
+const taskListPage = read("task-list.html");
 const library = JSON.parse(read("learning-pathways/library.json"));
 
 const ids = [...activityPage.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
@@ -29,12 +30,18 @@ assert.match(activityPage, /role="status" aria-live="polite"/);
 assert.match(lessonPage, /href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/);
 assert.match(lessonPage, /href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/);
 const lessonSteps = [...lessonPage.matchAll(/<li class="lesson-phase">([\s\S]*?)<\/li>/g)].map((match) => match[1]);
+assert.equal(lessonSteps.length, 4, "The Lesson 1 sequence includes the Trello Report practice submission");
 assert.match(lessonSteps[1], /class="lesson-activity-pill" href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/,
     "The Licence Kit button appears in the lesson's second step");
 assert.match(lessonSteps[1], /<strong>Teacher note:<\/strong> Let students follow the kit independently first\.[\s\S]*?Use the class findings to revise the kit afterwards\./,
     "The Teacher note is included with the Licence Kit test");
 assert.match(lessonSteps[2], /class="lesson-activity-pill" href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/,
     "The practice activity button appears in the lesson's third step");
+assert.match(lessonSteps[3], /Run a Trello Report test submission[\s\S]*?Submit the report as a <strong>practice submission<\/strong>[\s\S]*?Teacher checkpoint:/);
+assert.match(lessonSteps[3], /href="\/task-list\.html#task-list-trello-report-title">Open MiddleDTECH Task List<\/a>/,
+    "Part 4 links to the Task List report tool");
+assert.match(taskListPage, /id="task-list-trello-report-card"/);
+assert.match(taskListPage, /Create a practice report[\s\S]*?DTECH Lead Teacher[\s\S]*?not included in the SeniorDTECH Final Submission Package/);
 assert.match(lessonPage, /Display the Trello section of the Project Management slideshow\.[\s\S]*?Students copy the <strong>blue text<\/strong> into their exercise books\.[\s\S]*?Demonstrate how a task card moves through <strong>TODO<\/strong> &rarr; <strong>DOING<\/strong> &rarr; <strong>DONE<\/strong>\./,
     "Part 1 exercise-book notes remain unchanged");
 assert.match(lessonPage, /href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/);

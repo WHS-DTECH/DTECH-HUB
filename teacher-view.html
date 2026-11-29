@@ -94,6 +94,37 @@
             text-decoration: underline;
         }
 
+        .practice-report-card {
+            border: 1px solid #c9d7e8;
+            border-left: 4px solid #347a50;
+            border-radius: 10px;
+            background: #f7fbf8;
+            padding: 14px;
+        }
+
+        .practice-report-card h3,
+        .practice-report-card p {
+            margin: 0 0 8px;
+        }
+
+        .practice-report-badge {
+            display: inline-block;
+            margin-bottom: 8px;
+            border-radius: 999px;
+            background: #e4f2e8;
+            color: #245c38;
+            padding: 4px 9px;
+            font-size: 0.75rem;
+            font-weight: 800;
+        }
+
+        .practice-report-card a {
+            display: inline-block;
+            margin-top: 4px;
+            color: #245c38;
+            font-weight: 800;
+        }
+
         .template-sync-panel {
             border: 1px solid #d7e3f1;
             border-radius: 12px;
@@ -258,6 +289,19 @@
 
                         <div id="standards-links" class="controls-panel" aria-label="NZQA standards quick links"></div>
                         <div id="standards-summary" class="project-grid" aria-live="polite"></div>
+                    </section>
+
+                    <section class="panel-section" aria-labelledby="practice-trello-reports-heading">
+                        <div class="section-heading">
+                            <div>
+                                <p class="section-kicker">MiddleDTECH &middot; Task List</p>
+                                <h2 id="practice-trello-reports-heading">Trello Report practice submissions</h2>
+                            </div>
+                        </div>
+                        <p class="section-copy">These saved Lesson 1 reports are practice submissions, not final Project Management submissions. Each PDF is shared read-only with the designated DTECH Lead Teacher.</p>
+                        <div id="practice-trello-report-submissions" class="project-grid" aria-live="polite">
+                            <article class="practice-report-card"><p>Loading practice submissions...</p></article>
+                        </div>
                     </section>
 
                     <section id="current-week" class="panel-section current-work">

@@ -52,7 +52,7 @@ async function resolveReportBoards(sources, token, trelloApiRequest) {
   return Array.from(boards.values());
 }
 
-function createTrelloReportPdf({ board, lists, cards, email, activityId, generatedAt }) {
+function createTrelloReportPdf({ board, lists, cards, email, activityId, generatedAt, practice = false }) {
   if (!Array.isArray(cards) || !Array.isArray(lists)) throw reportError("Trello did not return a complete board.", 502);
   if (cards.length > 500 || lists.length > 100) throw reportError("This board exceeds the report limit of 500 cards and 100 lists. No partial report was created.");
   if (cards.reduce((total, card) => total + String(card.name || "").length + String(card.desc || "").length, 0) > 500000) {
@@ -66,7 +66,8 @@ function createTrelloReportPdf({ board, lists, cards, email, activityId, generat
     return Number.isFinite(date.getTime()) ? date.toLocaleString("en-NZ", { timeZone: "Pacific/Auckland", dateStyle: "medium", timeStyle: "short" }) : "Not set";
   };
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 48, bufferPages: true, info: { Title: `${board.name} - Trello Board Report`, Author: "WHS DTECH-HUB" } });
+    const reportTitle = practice ? `${board.name} - Trello Report Practice Submission` : `${board.name} - Trello Board Report`;
+    const doc = new PDFDocument({ size: "A4", margin: 48, bufferPages: true, info: { Title: reportTitle, Author: "WHS DTECH-HUB" } });
     const chunks = [];
     doc.on("data", (chunk) => chunks.push(chunk));
     doc.on("error", reject);
@@ -81,7 +82,7 @@ function createTrelloReportPdf({ board, lists, cards, email, activityId, generat
         doc.moveDown(0.5);
       };
       const ensureSpace = (height) => { if (doc.y + height > doc.page.height - 65) doc.addPage(); };
-      text("TRELLO BOARD REPORT", 12, true, "#236b91");
+      text(practice ? "TRELLO REPORT - PRACTICE SUBMISSION (NOT FINAL)" : "TRELLO BOARD REPORT", 12, true, "#236b91");
       doc.moveDown(3);
       text(board.name, 28, true);
       text(`Student: ${email}`, 11);
@@ -153,7 +154,7 @@ function createTrelloReportStore({ now = Date.now, ttlMs = 900000, maxBytes = 10
   const reports = new Map();
   const prune = () => { for (const [id, report] of reports) if (report.expiresAt <= now()) reports.delete(id); };
   return {
-    save({ email, activityId, board, buffer, generatedAt }) {
+    save({ email, activityId, board, buffer, generatedAt, practice = false }) {
       prune();
       if (buffer.length > maxBytes) throw reportError("The generated report exceeds the 10 MB limit.", 413);
       let bytes = Array.from(reports.values()).reduce((total, report) => total + report.buffer.length, 0);
@@ -164,8 +165,8 @@ function createTrelloReportStore({ now = Date.now, ttlMs = 900000, maxBytes = 10
       }
       const snapshot = {
         snapshotId: randomUUID(), boardId: board.id, boardName: board.name, boardUrl: board.url,
-        generatedAt, expiresAt: now() + ttlMs, bytes: buffer.length,
-        fileName: `Trello-Report-${activityId}-${board.id}-${randomUUID()}.pdf`
+        generatedAt, expiresAt: now() + ttlMs, bytes: buffer.length, practice: Boolean(practice),
+        fileName: `Trello-Report${practice ? "-Practice" : ""}-${activityId}-${board.id}-${randomUUID()}.pdf`
       };
       reports.set(snapshot.snapshotId, { ...snapshot, email, activityId, buffer });
       return snapshot;

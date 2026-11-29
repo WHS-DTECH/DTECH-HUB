@@ -4,6 +4,7 @@ const teacherStatus = document.querySelector("#teacher-status");
 const standardsLinksHost = document.querySelector("#standards-links");
 const standardsSummaryHost = document.querySelector("#standards-summary");
 const standardsMeta = document.querySelector("#standards-results-meta");
+const practiceTrelloReportsHost = document.querySelector("#practice-trello-report-submissions");
 const templateSyncButton = document.querySelector("#teacher-sync-template-library");
 const templateSyncStatus = document.querySelector("#teacher-sync-status");
 const templateSyncFolderInput = document.querySelector("#teacher-template-folder-name");
@@ -445,6 +446,79 @@ function renderStandardsSummary(assignments) {
     }
 }
 
+function renderPracticeTrelloReports(interests, activityById) {
+    if (!practiceTrelloReportsHost) return;
+    const reports = [];
+    (Array.isArray(interests) ? interests : []).forEach((interestRow) => {
+        const activityId = String(interestRow?.project_id || "").trim();
+        const activityName = String(activityById.get(activityId)?.name || interestRow?.project_name || activityId || "Task List item").trim();
+        (Array.isArray(interestRow?.students) ? interestRow.students : []).forEach((student) => {
+            const studentEmail = String(student?.email || student?.student_email || "").trim().toLowerCase();
+            (Array.isArray(student?.template_copies) ? student.template_copies : []).forEach((copy) => {
+                if (copy?.templateId !== "practice-trello-report" || copy?.practiceSubmission !== true) return;
+                reports.push({ activityId, activityName, studentEmail, copy });
+            });
+        });
+    });
+    reports.sort((left, right) => String(right.copy?.trelloReport?.generatedAt || "").localeCompare(String(left.copy?.trelloReport?.generatedAt || "")));
+    practiceTrelloReportsHost.replaceChildren();
+    if (!reports.length) {
+        const empty = document.createElement("article");
+        empty.className = "practice-report-card";
+        const message = document.createElement("p");
+        message.textContent = "No MiddleDTECH Trello Report practice submissions found.";
+        empty.append(message);
+        practiceTrelloReportsHost.append(empty);
+        return;
+    }
+
+    reports.forEach(({ activityId, activityName, studentEmail, copy }) => {
+        const article = document.createElement("article");
+        article.className = "practice-report-card";
+        const badge = document.createElement("span");
+        badge.className = "practice-report-badge";
+        badge.textContent = "Practice submission · not final";
+        article.append(badge);
+
+        const title = document.createElement("h3");
+        title.textContent = "Trello Report";
+        article.append(title);
+        const student = document.createElement("p");
+        student.textContent = `Student: ${studentEmail || "Unknown student"}`;
+        article.append(student);
+        const activity = document.createElement("p");
+        activity.textContent = `Task List item: ${activityName} (${activityId})`;
+        article.append(activity);
+
+        const report = copy?.trelloReport || {};
+        if (report.boardName) {
+            const board = document.createElement("p");
+            board.textContent = `Board: ${String(report.boardName)}`;
+            article.append(board);
+        }
+        const generatedAt = new Date(String(report.generatedAt || ""));
+        if (Number.isFinite(generatedAt.getTime())) {
+            const generated = document.createElement("p");
+            generated.textContent = `Generated: ${generatedAt.toLocaleString("en-NZ", { timeZone: "Pacific/Auckland" })}`;
+            article.append(generated);
+        }
+        const fileUrl = String(copy?.fileUrl || "");
+        if (/^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(fileUrl)) {
+            const link = document.createElement("a");
+            link.href = fileUrl;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "Open saved practice report";
+            article.append(link);
+        } else {
+            const unavailable = document.createElement("p");
+            unavailable.textContent = "Saved report link is unavailable.";
+            article.append(unavailable);
+        }
+        practiceTrelloReportsHost.append(article);
+    });
+}
+
 async function renderNzqaStandardsSnapshot() {
     renderStandardsLinks();
 
@@ -459,6 +533,7 @@ async function renderNzqaStandardsSnapshot() {
         ]);
 
         const activityById = new Map((activities || []).map((activity) => [String(activity?.id || "").trim(), activity]));
+        renderPracticeTrelloReports(interests, activityById);
         const studentYearByEmail = new Map();
         (students || []).forEach((row) => {
             const email = extractStudentEmail(row);
@@ -508,6 +583,13 @@ async function renderNzqaStandardsSnapshot() {
     } catch (error) {
         standardsSummaryHost.innerHTML = `<article class="standards-group"><h3>Could not load standards snapshot</h3><p class="section-copy">${String(error?.message || "Please refresh and try again.")}</p></article>`;
         if (standardsMeta) standardsMeta.textContent = "Error";
+        if (practiceTrelloReportsHost) {
+            practiceTrelloReportsHost.replaceChildren();
+            const message = document.createElement("article");
+            message.className = "practice-report-card";
+            message.textContent = `Could not load practice reports: ${String(error?.message || "Please refresh and try again.")}`;
+            practiceTrelloReportsHost.append(message);
+        }
     }
 }
 

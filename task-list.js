@@ -2696,6 +2696,10 @@ function isSeniorSubmissionTask(item) {
     return taskListState.course === "SeniorDTECH" && Boolean(item);
 }
 
+function isTrelloReportTask(item) {
+    return Boolean(item) && (taskListState.course === "MiddleDTECH" || isSeniorSubmissionTask(item));
+}
+
 function renderFinalClientPresentationCard(item) {
     const workspace = document.querySelector("#task-list-workspace");
     const card = document.querySelector("#task-list-client-presentation-card");
@@ -3315,8 +3319,18 @@ async function handleFinalOutcomeAction(action) {
 
 function renderTrelloReportState() {
     const state = taskListState.trelloReport;
+    const card = document.querySelector("#task-list-trello-report-card");
     const select = document.querySelector("#task-list-trello-report-board");
-    if (!state || !select) return;
+    if (!card || !state || !select) return;
+    card.hidden = !isTrelloReportTask(taskListState.allItems.find((item) => String(item.id) === taskListState.selectedId));
+    const practiceNote = document.querySelector("#task-list-trello-report-practice-note");
+    const kicker = document.querySelector("#task-list-trello-report-kicker");
+    const generate = document.querySelector("#task-list-trello-report-generate");
+    const openLink = document.querySelector("#task-list-trello-report-open");
+    if (practiceNote) practiceNote.hidden = !state.practice;
+    if (kicker) kicker.textContent = state.practice ? "PRACTICE SUBMISSION" : "STAGE 3";
+    if (generate) generate.textContent = state.practice ? "Create practice submission" : "Download Trello report";
+    if (openLink) openLink.textContent = state.practice ? "Open saved practice Trello report" : "Open saved Trello report";
     select.replaceChildren();
     if (state.boards.length !== 1) {
         const option = document.createElement("option");
@@ -3333,24 +3347,30 @@ function renderTrelloReportState() {
     select.value = state.boardId;
     select.disabled = taskListState.trelloReportBusy || !state.boards.length;
     document.querySelector("#task-list-trello-report-connect").hidden = state.connected;
-    document.querySelector("#task-list-trello-report-generate").disabled = taskListState.trelloReportBusy || !state.connected || !state.boardId;
+    if (generate) generate.disabled = taskListState.trelloReportBusy || !state.connected || !state.boardId;
     const retry = document.querySelector("#task-list-trello-report-retry");
     retry.hidden = !state.retryDriveSave;
     retry.disabled = taskListState.trelloReportBusy || !state.snapshot || state.snapshot.expiresAt <= Date.now();
-    const link = document.querySelector("#task-list-trello-report-open");
+    retry.textContent = state.practice ? "Retry practice submission save" : "Retry Google Drive save";
+    const link = openLink;
     const safeUrl = /^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(String(state.saved?.fileUrl || "")) ? state.saved.fileUrl : "";
     link.hidden = !safeUrl;
     if (safeUrl) link.href = safeUrl;
     const metadata = state.saved?.trelloReport;
     const exportedAt = new Date(metadata?.generatedAt || "");
     document.querySelector("#task-list-trello-report-version").textContent = metadata && safeUrl
-        ? `Saved in SeniorDTECH / Process Assessment: ${metadata.boardName}${Number.isFinite(exportedAt.getTime()) ? ` / ${exportedAt.toLocaleString("en-NZ", { timeZone: "Pacific/Auckland" })}` : ""}` : "";
+        ? `Saved in ${state.practice ? "MiddleDTECH / MDTECH Project (practice submission)" : "SeniorDTECH / Process Assessment"}: ${metadata.boardName}${Number.isFinite(exportedAt.getTime()) ? ` / ${exportedAt.toLocaleString("en-NZ", { timeZone: "Pacific/Auckland" })}` : ""}` : "";
     document.querySelector("#task-list-trello-report-status").textContent = state.message || "";
 }
 
 async function loadTrelloReport(item) {
-    if (!isSeniorSubmissionTask(item)) return;
-    const state = { activityId: String(item.id), boards: [], boardId: "", connected: true, saved: null, snapshot: null, retryDriveSave: false, message: "Checking saved Trello boards..." };
+    if (!isTrelloReportTask(item)) {
+        taskListState.trelloReport = null;
+        const card = document.querySelector("#task-list-trello-report-card");
+        if (card) card.hidden = true;
+        return;
+    }
+    const state = { activityId: String(item.id), boards: [], boardId: "", connected: true, saved: null, snapshot: null, retryDriveSave: false, practice: taskListState.course === "MiddleDTECH", message: "Checking saved Trello boards..." };
     taskListState.trelloReport = state;
     renderTrelloReportState();
     try {
@@ -3358,11 +3378,13 @@ async function loadTrelloReport(item) {
         if (taskListState.trelloReport !== state || taskListState.selectedId !== state.activityId) return;
         state.boards = Array.isArray(payload.boards) ? payload.boards : [];
         state.connected = Boolean(payload.connected);
+        state.practice = Boolean(payload.practice);
         state.boardId = state.boards.length === 1 ? state.boards[0].id : "";
         state.saved = payload.saved || null;
         state.message = !state.connected ? "Connect your Trello account to create the report."
-            : !state.boards.length ? "No Trello board link is saved on this assessment."
-                : state.boards.length > 1 ? "Select the board for your report." : "";
+            : !state.boards.length ? "No Trello board link is saved on this Task List item. Add your board link to the relevant Project Management or Decomposition item, then reload."
+                : state.boards.length > 1 ? "Select the board for your report."
+                    : state.practice && state.saved ? "A practice submission is saved for this Task List item." : "";
     } catch (error) {
         state.message = error?.message || "Could not load Trello boards.";
     }
@@ -3372,7 +3394,7 @@ async function loadTrelloReport(item) {
 async function handleTrelloReportAction(action) {
     const state = taskListState.trelloReport;
     const selected = taskListState.allItems.find((item) => String(item.id) === taskListState.selectedId);
-    if (!state || !isSeniorSubmissionTask(selected) || state.activityId !== taskListState.selectedId || taskListState.trelloReportBusy || !state.boardId) return;
+    if (!state || !isTrelloReportTask(selected) || state.activityId !== taskListState.selectedId || taskListState.trelloReportBusy || !state.boardId) return;
     const active = () => taskListState.trelloReport === state && taskListState.selectedId === state.activityId;
     const endpoint = `/api/activities/${encodeURIComponent(state.activityId)}/trello-report`;
     const post = (body) => loadJson(endpoint, { method: "POST", headers: buildTaskListHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
@@ -3411,14 +3433,18 @@ async function handleTrelloReportAction(action) {
             downloadStarted = true;
         }
         if (!state.snapshot || state.snapshot.expiresAt <= Date.now()) throw new Error("The prepared PDF has expired. Generate a new report.");
-        state.message = "Saving the Trello PDF to SeniorDTECH / Process Assessment...";
+        state.message = state.practice
+            ? "Saving the practice Trello PDF to MiddleDTECH / MDTECH Project..."
+            : "Saving the Trello PDF to SeniorDTECH / Process Assessment...";
         renderTrelloReportState();
         const payload = await post({ action: "save", snapshotId: state.snapshot.snapshotId, driveAccessToken: token.access_token });
         if (!active()) return;
         state.saved = payload.saved;
         state.retryDriveSave = false;
-        state.message = `${downloadStarted ? "Report download started. " : ""}${payload.reused ? "This report is already saved." : "Report saved to SeniorDTECH / Process Assessment. Earlier reports are unchanged."}`;
-        void loadSubmissionStage(selected);
+        state.message = state.practice
+            ? `${downloadStarted ? "Practice report download started. " : ""}${payload.reused ? "This practice submission is already saved." : "Practice submission received and saved to MDTECH Project for your DTECH Lead Teacher. It is separate from the final Project Management submission."}`
+            : `${downloadStarted ? "Report download started. " : ""}${payload.reused ? "This report is already saved." : "Report saved to SeniorDTECH / Process Assessment. Earlier reports are unchanged."}`;
+        if (!state.practice) void loadSubmissionStage(selected);
     } catch (error) {
         if (downloadStarted) state.retryDriveSave = true;
         state.message = `${downloadStarted ? "PDF download started, but Google Drive save failed: " : ""}${error?.message || "Could not create your Trello report."}`;
