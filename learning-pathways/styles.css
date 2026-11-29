@@ -1925,6 +1925,44 @@
     .decoding-hint { grid-column: 1; grid-row: 1; }
     .decoding-words { grid-column: 1; grid-row: 2; }
 }
+
+.image-example,
+.image-pixels {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+    width: min(100%, 210px);
+}
+
+.image-pixel {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    min-width: 0;
+    padding: 0;
+    border: 2px solid #536574;
+    background: #fff;
+}
+
+button.image-pixel { cursor: pointer; }
+button.image-pixel:disabled { cursor: not-allowed; }
+button.image-pixel:focus-visible { outline: 3px solid #de8b05; outline-offset: 2px; }
+.image-pixel.is-black { background: #111; }
+.image-grids { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.image-grid { min-width: 0; align-content: start; }
+.image-grid h3 { margin: 0; }
+.image-grid-rows { display: grid; gap: 3px; }
+.image-grid-row { display: grid; grid-template-columns: 5ch minmax(0, 1fr); gap: 8px; align-items: center; }
+.image-bits { font-weight: 700; }
+.image-activity .encoding-row .button { justify-self: start; border: 0; cursor: pointer; }
+.image-prediction-fields { display: flex; flex-wrap: wrap; gap: 14px; }
+.image-prediction-fields label { display: grid; gap: 4px; font-weight: 700; }
+.image-prediction-fields select { padding: 8px; border: 2px solid #aebdca; border-radius: 8px; font: inherit; }
+
+@media (max-width: 850px) {
+    .image-grids { grid-template-columns: 1fr; }
+}
+
 .lesson-print-button {
     border: 0;
     background: #fff;

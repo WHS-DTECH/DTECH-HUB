@@ -126,9 +126,10 @@ test("card checks reveal letters only after both answers are correct and save th
             requests.push(snapshot);
             if (requests.length === 1) await new Promise((resolve) => { pendingPut = resolve; });
             saved = snapshot;
-            return response({ completed: answers.missing(snapshot).length === 0 });
+            return response({ responses: snapshot, completed: answers.missing(snapshot).length === 0 });
         }
     });
+    vm.runInContext(fs.readFileSync(path.join(root, "learning-pathways", "activity-progress-client.js"), "utf8"), context);
     vm.runInContext(fs.readFileSync(path.join(root, "learning-pathways", "activity-decoding-binary.js"), "utf8"), context);
     const flush = () => new Promise((resolve) => setImmediate(resolve));
     const runTimer = () => {

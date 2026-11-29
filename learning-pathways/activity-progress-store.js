@@ -5,6 +5,7 @@ const TECHNOLOGY = "TECHNOLOGY";
 const letterValue = (letter) => letter.charCodeAt(0) - 64;
 const toBinary = (value) => value.toString(2).padStart(5, "0");
 const decoding = require("./decoding-binary-answers");
+const images = require("./representing-images-answers");
 const bits = (value) => (typeof value === "string" && BIT_PATTERN.test(value) ? value : "");
 
 // T (index 0) is the worked example, so students encode the nine letters after it.
@@ -70,6 +71,25 @@ const trackedActivities = {
         summary(responses) {
             const missing = this.missing(responses);
             return [`Part D letters correct: ${decoding.letters.length - missing.length} of ${decoding.letters.length}`,
+                ...(missing.length ? [`Still to finish: ${missing.join(", ")}`] : [])];
+        }
+    },
+    "activity-representing-images": {
+        title: "Representing Images",
+        shortTitle: "Images",
+        strand: "digital-systems",
+        unit: "binary-and-data",
+        lesson: "lesson-representing-images",
+        context: "Binary & Data \u2022 Lesson 4",
+        unitTitle: "Binary & Data",
+        lessonLabel: "Lesson 4",
+        required: true,
+        href: "/learning-pathways/activity-representing-images.html",
+        sanitize: images.sanitize,
+        missing: images.missing,
+        summary(responses) {
+            const missing = this.missing(responses);
+            return [`Mystery grids correct: ${images.patterns.length - missing.length} of ${images.patterns.length}`,
                 ...(missing.length ? [`Still to finish: ${missing.join(", ")}`] : [])];
         }
     }

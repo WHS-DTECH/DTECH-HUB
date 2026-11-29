@@ -49,7 +49,7 @@ async function testEndpoint() {
         assert.equal(data.unit.title, "Binary & Data");
         assert.equal(data.unit.strandTitle, "Digital Systems");
         assert.deepEqual(data.activities.map((item) => [item.id, item.shortTitle]),
-            [["activity-encoding-binary", "Encoding"], ["activity-decoding-binary", "Decoding"]]);
+            [["activity-encoding-binary", "Encoding"], ["activity-decoding-binary", "Decoding"], ["activity-representing-images", "Images"]]);
         assert.equal(data.students.length, 5, "Staff are added once; students listed as staff are not duplicated");
         assert.deepEqual([data.students[4].email, data.students[4].name, data.students[4].isStaff], [TEACHER, "Pringle, Vanessa", true]);
         assert.equal(data.progress[TEACHER]["activity-encoding-binary"].status, "completed", "Staff records are visible");

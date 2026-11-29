@@ -89,7 +89,8 @@ async function testStore() {
         const list = await (await call(base)).json();
         assert.deepEqual(list.tracked.map((activityRow) => [activityRow.id, activityRow.title, activityRow.strand, activityRow.href]),
             [["activity-encoding-binary", "Encoding Binary", "digital-systems", "/learning-pathways/activity-encoding-binary.html"],
-                ["activity-decoding-binary", "Decoding Binary", "digital-systems", "/learning-pathways/activity-decoding-binary.html"]],
+                ["activity-decoding-binary", "Decoding Binary", "digital-systems", "/learning-pathways/activity-decoding-binary.html"],
+                ["activity-representing-images", "Representing Images", "digital-systems", "/learning-pathways/activity-representing-images.html"]],
             "Encoding Binary is tracked once under Digital Systems");
         assert.equal(list.progress["activity-encoding-binary"].completed, true);
         assert.deepEqual((await (await call(base, { email: `other@${DOMAIN}` })).json()).progress, {}, "Progress is per student");

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity: Representing Images | Binary &amp; Data | DTECH-HUB</title>
+    <meta name="description" content="Decode binary pixels to reveal a mystery image.">
+    <meta name="hub-google-client-id" content="239433605438-ur2omagmkluhhn7i319g0i82l4l5l1j8.apps.googleusercontent.com">
+    <meta name="hub-google-allowed-domain" content="westlandhigh.school.nz">
+    <link rel="icon" href="../images/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="page-shell">
+        <header class="hero practical-skills-hero activity-hero">
+            <nav class="topbar" aria-label="Primary"><a class="brand" href="/index.html">Computer Lab</a></nav>
+            <div class="hero-panel practical-skills-panel">
+                <div class="hero-copy">
+                    <p class="eyebrow">BINARY &amp; DATA | LESSON 4 | ACTIVITY</p>
+                    <h1>Representing Images</h1>
+                    <p class="hero-text">Use binary pixels to reveal a mystery image.</p>
+                </div>
+                <aside class="hero-stats" aria-label="Page actions">
+                    <div class="stat-card">
+                        <span class="stat-label">Learning Pathways Library</span>
+                        <a class="button button-secondary" href="/learning-pathways/?type=activity#card-activity-representing-images">Back to Activities</a>
+                        <a class="button button-secondary" href="/learning-pathways/lesson-representing-images.html">Lesson 4: Representing Images</a>
+                    </div>
+                </aside>
+            </div>
+        </header>
+        <main class="home-grid single-column curriculum-strand-page activity-page image-activity" data-activity-id="activity-representing-images">
+            <section class="panel-section activity-mission" aria-labelledby="overview">
+                <p class="section-kicker">Binary &amp; Data &bull; Lesson 4 &bull; Interactive Activity</p>
+                <h2 id="overview">Your Mission</h2>
+                <p>Decode pixel data to reveal a three-letter mystery image, then predict what happens when one bit changes.</p>
+                <p id="image-save-status" class="encoding-save-status" role="status">Sign in with your school account to save your answers.</p>
+            </section>
+
+            <section class="panel-section encoding-part" aria-labelledby="warmup">
+                <p class="encoding-part-label">Part A</p>
+                <h2 id="warmup">Kid Fax warm-up</h2>
+                <p><code>1, 3, 1</code> means one white square, three black squares, then one white square.</p>
+                <div class="image-example" aria-label="One white, three black, one white">
+                    <span class="image-pixel"></span><span class="image-pixel is-black"></span><span class="image-pixel is-black"></span><span class="image-pixel is-black"></span><span class="image-pixel"></span>
+                </div>
+                <p>Try <code>0, 2, 3</code>. Click each square to switch between white and black, then check your row.</p>
+                <p><strong>Hint:</strong> The starting <code>0</code> means zero white squares before the black squares.</p>
+                <div id="image-practice" class="encoding-row"></div>
+            </section>
+
+            <section class="panel-section encoding-part" aria-labelledby="mystery">
+                <p class="encoding-part-label">Part B</p>
+                <h2 id="mystery">Decode the Mystery Image</h2>
+                <p>The row <code>1, 3, 1</code> is the same as <code>01110</code>. Each bit represents one pixel: <strong>0 = white</strong> and <strong>1 = black</strong>. Read each row from left to right, then check each grid.</p>
+                <div id="image-grids" class="image-grids"></div>
+                <div id="image-reveal" class="encoding-message" role="status" hidden><strong>WHS &mdash; Westland High School</strong></div>
+            </section>
+
+            <section id="image-prediction" class="panel-section encoding-part" aria-labelledby="predict" hidden>
+                <p class="encoding-part-label">Part C</p>
+                <h2 id="predict">Predict, then test</h2>
+                <p>The middle row of Grid 2 changes from <code>11111</code> to <code>11011</code>.</p>
+                <p><strong>Which square will change, and what colour will it become?</strong></p>
+                <div class="image-prediction-fields">
+                    <label>Square <select id="image-prediction-square"><option value="">Choose a square</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+                    <label>Colour <select id="image-prediction-colour"><option value="">Choose a colour</option><option value="white">White</option><option value="black">Black</option></select></label>
+                </div>
+                <p>On this separate copy, change the row to <code>11011</code>, then select <strong>Check test</strong>.</p>
+                <div id="image-test" class="encoding-row"></div>
+            </section>
+
+            <section class="panel-section activity-finished" aria-labelledby="finished">
+                <h2 id="finished">Finished?</h2>
+                <p>When all three mystery grids are correct, your work will be saved automatically.</p>
+                <p id="image-finish-feedback" class="encoding-feedback" role="status"></p>
+                <div id="image-complete" class="activity-handin encoding-complete" hidden>
+                    <span class="encoding-complete-icon" aria-hidden="true">&#127881;</span>
+                    <div class="activity-handin-message">
+                        <p class="activity-handin-praise">Well done! You decoded the mystery image!</p>
+                        <p class="activity-handin-reminder">This activity is ticked off in your <a href="/learning-pathways/task-list.html">Task List</a>.</p>
+                    </div>
+                </div>
+            </section>
+            <noscript><p class="panel-section">This activity needs JavaScript turned on.</p></noscript>
+        </main>
+        <footer id="global-footer" class="global-hub-footer">
+            <a class="button button-primary global-suggest-button" href="/suggest-activity.html">Suggest a Project or Activity</a>
+            <p class="global-footer-copy">&copy; 2026 Westland High School - Computer Lab &amp; DTECH HUB</p>
+        </footer>
+    </div>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="../script.js"></script>
+    <script src="representing-images-answers.js"></script>
+    <script src="activity-progress-client.js"></script>
+    <script src="activity-representing-images.js"></script>
+</body>
+</html>

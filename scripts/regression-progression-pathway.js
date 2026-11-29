@@ -449,7 +449,7 @@ async function main() {
         assert.equal(teacherMapping.revision, 0, "Unpublished mapping uses the workbook defaults");
         assert.deepEqual(teacherMapping.mapping, JSON.parse(JSON.stringify(defaults)));
         assert.deepEqual(teacherMapping.activities.map((activity) => activity.id),
-            ["activity-encoding-binary", "activity-decoding-binary"]);
+            ["activity-encoding-binary", "activity-decoding-binary", "activity-representing-images"]);
         assert.equal((await fetch(mappingUrl, { headers })).status, 403, "Teachers cannot open the admin mapping");
         const publish = (mapping, revision, role = "admin") => fetch(mappingUrl, { method: "PUT", headers: { ...headers, "x-test-role": role }, body: JSON.stringify({ mapping, revision }) });
         assert.equal((await publish(defaults, 0, "teacher")).status, 403, "Teachers cannot publish mappings");

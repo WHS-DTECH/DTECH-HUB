@@ -4,7 +4,6 @@
     const root = document.querySelector(".decoding-activity");
     if (!root) return;
     const { places, words, letters, valueOf, patternOf, correct, sanitize, missing } = window.DecodingBinaryAnswers;
-    const API_URL = "/api/learning-pathways/activity-progress/activity-decoding-binary";
     const $ = (selector) => document.querySelector(selector);
     const status = $("#decoding-save-status");
     const completePanel = $("#decoding-complete");
@@ -12,14 +11,7 @@
     const sentence = $("#decoding-sentence");
     const controls = [];
     let state = sanitize({});
-    let loadedFor = "";
-    let requestedFor = "";
-    let generation = 0;
-    let revision = 0;
-    let savedRevision = 0;
     let completed = false;
-    let saveTimer;
-    let saving = false;
     let ready = false;
 
     const el = (tag, className, text) => {
@@ -158,92 +150,21 @@
         renderCompletion();
     }
     function changed() {
-        revision++;
-        completed = false;
-        renderSentence();
-        renderCompletion();
-        if (!loadedFor) return;
-        setStatus("Saving\u2026");
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(() => { saveTimer = null; void save(); }, 700);
+        progress.changed();
     }
 
-    async function save() {
-        if (saving || !loadedFor || revision === savedRevision) return;
-        const account = loadedFor;
-        const currentGeneration = generation;
-        const currentRevision = revision;
-        const snapshot = sanitize(state);
-        saving = true;
-        try {
-            const response = await fetch(API_URL, {
-                method: "PUT", cache: "no-store",
-                headers: withHubAuthHeaders({ "Content-Type": "application/json" }),
-                body: JSON.stringify({ responses: snapshot })
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-            if (currentGeneration !== generation || account !== loadedFor) return;
-            savedRevision = currentRevision;
-            if (revision === currentRevision) {
-                completed = Boolean(data.completed);
-                renderCompletion();
-                setStatus(completed ? "Saved \u2713 Activity complete." : "Saved \u2713 Your answers are saved as you work.", "good");
-            }
-        } catch (error) {
-            console.error("Could not save Decoding Binary answers", error);
-            if (currentGeneration === generation && account === loadedFor) {
-                setStatus("Could not save your answers. Trying again\u2026", "error");
-                clearTimeout(saveTimer);
-                saveTimer = setTimeout(() => { saveTimer = null; void save(); }, 5000);
-            }
-        } finally {
-            saving = false;
-            if (loadedFor && revision !== savedRevision && !saveTimer) {
-                saveTimer = setTimeout(() => { saveTimer = null; void save(); }, 700);
-            }
-        }
-    }
-
-    async function loadProgress() {
-        const email = typeof getActiveHubEmail === "function" ? getActiveHubEmail() : "";
-        const signedIn = typeof hasAllowedSignedInHubAccount === "function" && hasAllowedSignedInHubAccount() && email;
-        if (signedIn && (loadedFor === email || requestedFor === email)) return;
-        const request = ++generation;
-        clearTimeout(saveTimer);
-        saveTimer = null;
-        requestedFor = signedIn ? email : "";
-        loadedFor = "";
-        ready = false;
-        completed = false;
-        state = sanitize({});
-        revision = savedRevision = 0;
-        renderAll();
-        if (!signedIn) {
-            setStatus("Sign in with your school account to save your answers.", "warn");
-            return;
-        }
-        setStatus("Loading your saved answers\u2026");
-        try {
-            const response = await fetch(API_URL, { cache: "no-store", headers: withHubAuthHeaders() });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-            if (request !== generation) return;
-            state = sanitize(data.responses);
-            completed = Boolean(data.completed) && missing(state).length === 0;
-            loadedFor = email;
-            ready = true;
-            renderAll();
-            setStatus(completed ? "Saved \u2713 Activity complete." : "Your answers are saved as you work.", completed ? "good" : "");
-        } catch (error) {
-            console.error("Could not load Decoding Binary answers", error);
-            if (request === generation) setStatus("Your saved answers could not be loaded. Refresh the page to try again.", "error");
-        } finally {
-            if (request === generation) requestedFor = "";
-        }
-    }
-
-    renderAll();
-    window.addEventListener("hub-auth-state-changed", () => { void loadProgress(); });
-    void loadProgress();
+    const progress = window.createActivityProgressClient({
+        activityId: "activity-decoding-binary", label: "Decoding Binary", sanitize,
+        isComplete: (responses) => missing(responses).length === 0,
+        getState: () => state,
+        setState: (responses) => { state = responses; },
+        render(next) {
+            ready = next.ready;
+            completed = next.completed;
+            if (next.controls) renderAll();
+            else { renderSentence(); renderCompletion(); }
+        },
+        setStatus
+    });
+    progress.start();
 })();

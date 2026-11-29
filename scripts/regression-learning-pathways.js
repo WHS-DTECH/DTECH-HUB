@@ -292,7 +292,8 @@ async function main() {
     const units = seed.filter((card) => card.cardType === "unit");
     const lessons = seed.filter((card) => card.cardType === "lesson");
     const activities = seed.filter((card) => card.cardType === "activity");
-    const plusActivities = (cards) => normalizeCards([...cards, ...activities.filter((activity) => !cards.some((card) => card.id === activity.id))]);
+    const plusActivities = (cards) => normalizeCards([...cards, ...activities.filter((activity) =>
+        activity.id !== "activity-representing-images" && !cards.some((card) => card.id === activity.id))]);
     const plusLessons = (cards) => plusActivities([...cards, ...lessons.filter((lesson) => !cards.some((card) => card.id === lesson.id))]);
     const plusUnits = (cards) => plusLessons([...cards, ...units.filter((unit) => !cards.some((card) => card.id === unit.id))]);
     assert.deepEqual(strands.map((card) => card.title), ["Digital systems", "Programming & Algorithms", "Data and Information",
@@ -460,7 +461,7 @@ async function main() {
     assert.match(imagesPage, /0 = white[\s\S]*1 = black[\s\S]*1, 3, 1[\s\S]*one white square, three black squares, then one white square/);
     assert.match(imagesPage, /first row of Puzzle 1[\s\S]*alternating white and black[\s\S]*zero white squares[\s\S]*left over at the end of a row stay white/);
     assert.match(imagesPage, /three pictures in order[\s\S]*next group of squares should start[\s\S]*answer key/);
-    assert.match(imagesPage, /Part 3[\s\S]*Online practical <span class="unit-status planned">Planned<\/span>[\s\S]*Placeholder/);
+    assert.match(imagesPage, /Part 3[\s\S]*Decode a binary image[\s\S]*href="\/learning-pathways\/activity-representing-images\.html">Activity card: Representing Images/);
     assert.match(imagesPage, /data-print-page>Print \/ Save as PDF/);
     for (const id of ["1SVxkSnzAJifpk7yeSGVKx2uaJIqQmQuQ", "1F9qVrAoyGE97jJ0nMJNh9cc7W4f7HUoZ",
         "1WZX_fBvMSPvpDpvOT0WnhzR9eWwOFtAH", "1VfmxIXcS0zDuIWmbeuOmo5TIUWSoGDZY"]) {
@@ -484,7 +485,8 @@ async function main() {
     assert.deepEqual(activities.map((card) => [card.id, card.lesson, card.sequence, card.href]), [["activity-build-your-binary-piano",
         "lesson-binary-piano", 2, "/learning-pathways/activity-build-your-binary-piano.html"], ["activity-encoding-binary",
         "lesson-encoding-binary", 1, "/learning-pathways/activity-encoding-binary.html"], ["activity-decoding-binary",
-        "lesson-decoding-binary", 1, "/learning-pathways/activity-decoding-binary.html"], ["activity-number-system",
+        "lesson-decoding-binary", 1, "/learning-pathways/activity-decoding-binary.html"], ["activity-representing-images",
+        "lesson-representing-images", 1, "/learning-pathways/activity-representing-images.html"], ["activity-number-system",
         "lesson-binary-piano", 1, "/learning-pathways/activity-number-system.html"]], "Lesson Activity cards for Lessons 1 and 2");
     const theoryPage = fs.readFileSync(path.join(root, "learning-pathways/activity-number-system.html"), "utf8");
     assert.match(theoryPage, /Copy the slide &ldquo;Number System&rdquo; into your exercise books\./);
@@ -675,11 +677,12 @@ async function main() {
     let testVersion17 = false;
     let testVersion18 = false;
     let testVersion19 = false;
+    let testVersion20 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 19;
+            seedVersion = 20;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -820,6 +823,16 @@ async function main() {
             stored = stored.map((card) => card.id === "lesson-representing-images" && !card.href
                 ? { ...card, href: "/learning-pathways/lesson-representing-images.html" } : card);
             seedVersion = 19;
+        }
+        if (sql.includes("seed_version < 20") && seedVersion < 20 && testVersion20) {
+            assert.match(sql, /'lesson-representing-images'[\s\S]*'binary-and-data'/);
+            const added = JSON.parse(params[0]);
+            assert.deepEqual(added.map((card) => card.id), ["activity-representing-images"]);
+            if (stored.some((card) => card.id === "lesson-representing-images" && card.cardType === "lesson")
+                && stored.some((card) => card.id === "binary-and-data" && card.cardType === "unit")) {
+                stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
+            }
+            seedVersion = 20;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -1065,6 +1078,30 @@ async function main() {
         seedVersion = 19;
         assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[0].href, "");
         testVersion19 = false;
+        testVersion20 = true;
+        const imageParents = [units.find((card) => card.id === "binary-and-data"), lessons[3]];
+        const imageActivity = activities.find((card) => card.id === "activity-representing-images");
+        stored = [sample, ...imageParents];
+        seedVersion = 19;
+        const imagesPublished = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(imagesPublished, normalizeCards([sample, ...imageParents, imageActivity]));
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), imagesPublished);
+        stored = [...imageParents, { ...imageActivity, title: "Edited images" }];
+        seedVersion = 19;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json()).at(-1).title, "Edited images");
+        stored = imageParents;
+        seedVersion = 20;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards(imageParents));
+        for (const parent of imageParents) {
+            stored = [parent];
+            seedVersion = 19;
+            assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([parent]));
+        }
+        stored = [sample];
+        seedVersion = 10;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), plusActivities([sample]),
+            "Older activity migration does not add the new image activity without its parents");
+        testVersion20 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;

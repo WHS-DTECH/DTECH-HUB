@@ -132,8 +132,11 @@ answers save automatically and completion appears in the Task List. The digital
 sentence uses different bytes from the worksheet.
 Version 19 links a still-blank Representing Images lesson to
 `lesson-representing-images.html` without replacing custom links or restoring
-deleted cards. Lesson 4 has the pixel demonstration and Kid Fax worksheet;
-the online practical remains a placeholder.
+deleted cards. Lesson 4 includes the pixel demonstration, Kid Fax worksheet
+and Representing Images digital activity.
+Version 20 adds that activity only when its unit and lesson exist. Students
+check three binary pixel grids to reveal WHS; their work saves automatically
+and the Task List marks the activity complete when all grids are checked.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 
