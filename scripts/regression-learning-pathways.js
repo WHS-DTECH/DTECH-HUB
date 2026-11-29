@@ -425,6 +425,14 @@ async function main() {
     }
     assert.match(decodingPage, /href="\/learning-pathways\/\?type=lesson#card-lesson-decoding-binary">Back to Lessons/);
     assert.match(decodingPage, /data-print-page>Print \/ Save as PDF/);
+    for (const [id, label] of [
+        ["1aK-68ZEd-Z_19HUUOYF3Q-qaB8RVs0kK", "Binary Piano template"],
+        ["17NuMtajjN37nE-WtxJ6CkKpSyOM0XCP_", "Binary Code Messages (BinaryMsg.pdf)"],
+        ["1YM_0Q8PlRWwZ6alrn-xn4B4_LMMXWP9V", "Bytes Worksheet (ws_c3_bytes.pdf)"]
+    ]) {
+        assert.ok(decodingPage.includes(`href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener noreferrer">${label}</a>`),
+            `Lesson 3 links ${label}`);
+    }
     assert.throws(() => normalizeCards([{ ...sample, cardType: "task" }]), /invalid card type/);
     assert.deepEqual(normalizeCards([{ ...sample, cardType: "lesson", unit: "u", sequence: 3, strand: "x" }])[0],
         { ...normalizeCards([sample])[0], cardType: "lesson", unit: "u", sequence: 3 }, "Lessons keep a parent unit and sequence");
