@@ -1295,7 +1295,7 @@
     gap: 10px;
 }
 
-.version-history-activity .project-management-step-number {
+.project-management-student-activity .project-management-step-number {
     flex: 0 0 40px;
     display: grid;
     place-items: center;
@@ -1307,12 +1307,12 @@
     font-weight: 800;
 }
 
-.version-history-activity .lesson-phase {
+.project-management-student-activity .lesson-phase {
     border-color: #bfe3c6;
     background: #f4fbf5;
 }
 
-.version-history-activity.curriculum-strand-page .lesson-phase h3 {
+.project-management-student-activity.curriculum-strand-page .lesson-phase h3 {
     color: #1f6b3a;
 }
 

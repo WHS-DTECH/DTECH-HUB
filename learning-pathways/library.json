@@ -335,5 +335,18 @@
     "sequence": 1,
     "href": "/learning-pathways/activity-recover-google-docs-version.html",
     "visual": { "icon": "VH" }
+  },
+  {
+    "id": "activity-backup-and-recovery",
+    "title": "Backup and Recovery Activity",
+    "summary": "Back up a working file in Google Drive and OneDrive, reopen the copies, and share evidence.",
+    "yearLevel": "MiddleDTECH",
+    "area": "Project Management",
+    "status": "active",
+    "cardType": "activity",
+    "lesson": "lesson-project-management-backups",
+    "sequence": 2,
+    "href": "/learning-pathways/activity-backup-and-recovery.html",
+    "visual": { "icon": "BR" }
   }
 ]

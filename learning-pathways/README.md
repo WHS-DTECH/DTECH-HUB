@@ -155,6 +155,9 @@ deletions.
 Lesson 3 links to `activity-recover-google-docs-version.html` for the
 student version-history investigation. Migration v23 adds its activity card
 once when the Project Management unit exists, without restoring later deletions.
+Lesson 3 also links to `activity-backup-and-recovery.html`, where students
+check and share backups in both cloud services. Migration v24 publishes its
+activity card once when the Project Management unit exists.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 
