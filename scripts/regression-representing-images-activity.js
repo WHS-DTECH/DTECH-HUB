@@ -63,6 +63,8 @@ test("completion requires three checked correct grids and persists per student",
     response = await (await call(url, "a@school.nz", tested)).json();
     assert.equal(response.completed, true, "A separate test row does not change the checked H");
     assert.equal(response.responses.grids[1].rows[2], "11111");
+    const restored = await (await call(url, "a@school.nz")).json();
+    assert.equal(restored.responses.prediction.square, "3", "The chosen prediction is saved and restored");
 });
 
 test("warm-up, grid retry, reveal and separate prediction row", async () => {
@@ -75,7 +77,7 @@ test("warm-up, grid retry, reveal and separate prediction row", async () => {
         };
     }
     const selectors = [".image-activity", "#image-save-status", "#image-reveal", "#image-prediction",
-        "#image-prediction-square", "#image-prediction-colour", "#image-complete", "#image-finish-feedback",
+        "#image-prediction-pixels", "#image-complete", "#image-finish-feedback",
         "#image-practice", "#image-grids", "#image-test"];
     const elements = Object.fromEntries(selectors.map((selector) => [selector, node()]));
     const timers = new Map();
@@ -129,12 +131,22 @@ test("warm-up, grid retry, reveal and separate prediction row", async () => {
     assert.equal(elements["#image-prediction"].hidden, false);
     runTimer();
     await flush();
-    elements["#image-prediction-square"].value = "3";
-    elements["#image-prediction-colour"].value = "white";
-    elements["#image-prediction-square"].change();
+    const prediction = elements["#image-prediction-pixels"].children;
+    assert.equal(prediction.length, 5);
+    prediction[1].click();
+    assert.equal(prediction[1].textContent, "\u2713");
+    assert.equal(prediction[1].attributes["aria-pressed"], "true");
     const testRow = elements["#image-test"].children;
     testRow[0].children[2].click();
     testRow[1].click();
+    assert.match(testRow[2].textContent, /Compare the result with your prediction/);
+    prediction[2].click();
+    assert.equal(prediction[1].textContent, "", "The tick moves rather than selecting multiple squares");
+    assert.equal(prediction[1].attributes["aria-pressed"], "false");
+    assert.equal(prediction[2].textContent, "\u2713");
+    assert.ok(prediction.every((button) => !button.className.includes("is-black")), "Prediction squares stay white");
+    testRow[1].click();
+    assert.match(testRow[2].textContent, /Your prediction was correct/);
     assert.match(testRow[2].textContent, /centre square \(3\) changes from black to white/);
     runTimer();
     pendingPut();
@@ -142,9 +154,18 @@ test("warm-up, grid retry, reveal and separate prediction row", async () => {
     runTimer();
     await flush();
     assert.equal(requests.length, 2);
+    assert.equal(requests[1].prediction.square, "3", "The latest prediction survives an in-flight save");
     assert.equal(requests[1].prediction.test, "11011", "The latest test edits survive an in-flight save");
     assert.equal(requests[1].grids[1].rows[2], "11111", "The test does not alter the H grid");
     assert.equal(elements["#image-complete"].hidden, false);
+});
+
+test("prediction instructions replace the dropdowns", () => {
+    const page = read("activity-representing-images.html");
+    assert.match(page, /Which pixel will change\?[\s\S]*Click one square to mark your prediction/);
+    assert.match(page, /11111 &rarr;[\s\S]*image-prediction-bits[\s\S]*image-prediction-pixels/);
+    assert.match(page, /This row starts as <code>11111<\/code>[\s\S]*row matches <code>11011<\/code>[\s\S]*Check test/);
+    assert.doesNotMatch(page, /<select\b/);
 });
 
 test("account changes discard stale loads and malformed saves report an error", async () => {

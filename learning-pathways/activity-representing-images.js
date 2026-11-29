@@ -8,8 +8,7 @@
     const status = $("#image-save-status");
     const reveal = $("#image-reveal");
     const predictionPanel = $("#image-prediction");
-    const square = $("#image-prediction-square");
-    const colour = $("#image-prediction-colour");
+    const predictionPixels = $("#image-prediction-pixels");
     const completePanel = $("#image-complete");
     const finishFeedback = $("#image-finish-feedback");
     const controls = [];
@@ -138,6 +137,18 @@
         });
     });
 
+    const predictionButtons = Array.from({ length: 5 }, (_, index) => {
+        const button = el("button", "image-pixel image-prediction-pixel");
+        button.type = "button";
+        button.addEventListener("click", () => {
+            state.prediction.square = String(index + 1);
+            testFeedback.textContent = "";
+            renderPrediction();
+            progress.changed();
+        });
+        predictionPixels.append(button);
+        return button;
+    });
     const testHost = $("#image-test");
     const testFeedback = el("p", "encoding-row-status");
     testFeedback.setAttribute("role", "status");
@@ -146,7 +157,7 @@
         testFeedback.textContent = "";
         testPixels.render();
         progress.changed();
-    }, () => ready && Boolean(state.prediction.square && state.prediction.colour));
+    }, () => ready && Boolean(state.prediction.square));
     const testCheck = el("button", "button button-primary", "Check test");
     testCheck.type = "button";
     testCheck.addEventListener("click", () => {
@@ -154,24 +165,21 @@
             testFeedback.textContent = "Compare your row with 11011 and try again.";
             return;
         }
-        const predicted = state.prediction.square === "3" && state.prediction.colour === "white";
+        const predicted = state.prediction.square === "3";
         testFeedback.textContent = `${predicted ? "\u2713 Your prediction was correct." : "Compare the result with your prediction."} The centre square (3) changes from black to white, breaking the crossbar of the H.`;
     });
     testHost.append(testPixels.node, testCheck, testFeedback);
     function renderPrediction() {
-        square.value = state.prediction.square;
-        colour.value = state.prediction.colour;
-        square.disabled = colour.disabled = !ready;
+        predictionButtons.forEach((button, index) => {
+            const selected = state.prediction.square === String(index + 1);
+            button.textContent = selected ? "\u2713" : "";
+            button.disabled = !ready;
+            button.setAttribute("aria-label", `Predict square ${index + 1}`);
+            button.setAttribute("aria-pressed", String(selected));
+        });
         testPixels.render();
-        testCheck.disabled = !ready || !state.prediction.square || !state.prediction.colour;
+        testCheck.disabled = !ready || !state.prediction.square;
     }
-    [square, colour].forEach((select) => select.addEventListener("change", () => {
-        state.prediction.square = square.value;
-        state.prediction.colour = colour.value;
-        testFeedback.textContent = "";
-        renderPrediction();
-        progress.changed();
-    }));
     controls.push(() => { renderPrediction(); testFeedback.textContent = ""; });
 
     function renderSummary() {

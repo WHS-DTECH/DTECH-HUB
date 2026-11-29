@@ -1955,9 +1955,10 @@ button.image-pixel:focus-visible { outline: 3px solid #de8b05; outline-offset: 2
 .image-grid-row { display: grid; grid-template-columns: 5ch minmax(0, 1fr); gap: 8px; align-items: center; }
 .image-bits { font-weight: 700; }
 .image-activity .encoding-row .button { justify-self: start; border: 0; cursor: pointer; }
-.image-prediction-fields { display: flex; flex-wrap: wrap; gap: 14px; }
-.image-prediction-fields label { display: grid; gap: 4px; font-weight: 700; }
-.image-prediction-fields select { padding: 8px; border: 2px solid #aebdca; border-radius: 8px; font: inherit; }
+.image-prediction-layout { display: grid; grid-template-columns: max-content minmax(0, 210px); gap: 10px; align-items: start; }
+.image-prediction-column { min-width: 0; }
+.image-prediction-bits { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; text-align: center; font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+.image-prediction-pixel { display: grid; place-items: center; color: #15502b; font-size: 1.5rem; font-weight: 800; }
 
 @media (max-width: 850px) {
     .image-grids { grid-template-columns: 1fr; }

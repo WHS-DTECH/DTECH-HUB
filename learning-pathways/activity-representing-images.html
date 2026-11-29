@@ -64,13 +64,17 @@
             <section id="image-prediction" class="panel-section encoding-part" aria-labelledby="predict" hidden>
                 <p class="encoding-part-label">Part C</p>
                 <h2 id="predict">Predict, then test</h2>
-                <p>The middle row of Grid 2 changes from <code>11111</code> to <code>11011</code>.</p>
-                <p><strong>Which square will change, and what colour will it become?</strong></p>
-                <div class="image-prediction-fields">
-                    <label>Square <select id="image-prediction-square"><option value="">Choose a square</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
-                    <label>Colour <select id="image-prediction-colour"><option value="">Choose a colour</option><option value="white">White</option><option value="black">Black</option></select></label>
+                <h3>1 &bull; Predict</h3>
+                <p><strong>Which pixel will change?</strong> Click one square to mark your prediction with a &#10003;.</p>
+                <div class="image-prediction-layout">
+                    <code>11111 &rarr;</code>
+                    <div class="image-prediction-column">
+                        <div class="image-prediction-bits" aria-label="11011"><span>1</span><span>1</span><span>0</span><span>1</span><span>1</span></div>
+                        <div id="image-prediction-pixels" class="image-pixels" role="group" aria-label="Choose the pixel that will change"></div>
+                    </div>
                 </div>
-                <p>On this separate copy, change the row to <code>11011</code>, then select <strong>Check test</strong>.</p>
+                <h3>2 &bull; Test</h3>
+                <p>This row starts as <code>11111</code>. Click the square that needs to change so the row matches <code>11011</code>. Then select <strong>Check test</strong>.</p>
                 <div id="image-test" class="encoding-row"></div>
             </section>
 
