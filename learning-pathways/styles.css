@@ -956,6 +956,40 @@
     text-decoration: underline;
 }
 
+.unit-sequence-core .unit-step {
+    border-color: #8ebba0;
+    background: #f2faf4;
+}
+
+.unit-sequence-core .unit-step-number,
+.unit-sequence-core .unit-step-lesson-link {
+    background: #1f6b3a;
+}
+
+.curriculum-strand-page .unit-sequence-core .unit-step h3,
+.unit-plan-page .unit-core-link {
+    color: #1f6b3a;
+}
+
+.unit-plan-page .unit-core-link {
+    font-weight: 700;
+}
+
+.unit-sequence-optional .unit-step {
+    border-color: #d3dae0;
+    background: #f7f9fa;
+}
+
+.unit-sequence-optional .unit-step-number,
+.unit-sequence-optional .unit-step-lesson-link {
+    background: #536574;
+}
+
+.curriculum-strand-page .unit-sequence-optional .unit-step h3 {
+    color: #344a5a;
+}
+
+.unit-priority,
 .unit-status {
     display: inline-block;
     margin-left: 6px;
@@ -968,8 +1002,9 @@
     vertical-align: middle;
 }
 
+.unit-priority.core { background: #dcefe1; color: #1f6b3a; }
+.unit-priority.optional { background: #e5eaed; color: #344a5a; }
 .unit-status.existing { background: #dff1e3; color: #1f6b35; }
-.unit-status.optional { background: #e5eefa; color: #24548a; }
 .unit-status.planned { background: #fdebc8; color: #8a5a00; }
 
 .lesson-plan-hero .hero-panel {

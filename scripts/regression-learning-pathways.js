@@ -379,6 +379,21 @@ async function main() {
     assert.deepEqual(lessonLinks.map((match) => match[2]), lessons.map(() => "Lesson"), "Each sequence step has one Lesson pill");
     assert.deepEqual(lessonLinks.map((match) => match[1]), lessons.map((card) => card.href || `/learning-pathways/?type=lesson#card-${card.id}`),
         "Lesson pills open the Lesson page, or the Lesson card until a page exists");
+    const coreLinks = [...ministry.matchAll(/class="unit-core-link" href="([^"]+)">[1-4]\. /g)].map((match) => match[1]);
+    assert.deepEqual(coreLinks, lessonLinks.slice(0, 4).map((match) => match[1]), "Curriculum links open the four core lessons");
+    const coreSequence = unitPlan.match(/<ol class="unit-sequence unit-sequence-core">([\s\S]*?)<\/ol>/)[1];
+    const optionalSequence = unitPlan.match(/<h3>Optional extensions<\/h3>\s*<ol class="unit-sequence unit-sequence-optional" start="5">([\s\S]*?)<\/ol>/)[1];
+    for (const [sequence, priority, expectedStatuses] of [
+        [coreSequence, "core", ["existing", "existing", "existing", "existing"]],
+        [optionalSequence, "optional", ["existing", "existing", "planned", "planned", "existing", "existing"]]
+    ]) {
+        const cards = [...sequence.matchAll(/<li class="unit-step">([\s\S]*?)<\/li>/g)].map((match) => match[1]);
+        assert.equal(cards.length, expectedStatuses.length);
+        cards.forEach((card, index) => {
+            assert.match(card, new RegExp(`<span class="unit-priority ${priority}">`, "i"));
+            assert.match(card, new RegExp(`<span class="unit-status ${expectedStatuses[index]}">`));
+        });
+    }
     assert.doesNotMatch(unitPlan, /Lesson card<|Lesson plan</, "Unit Plan uses 'Lesson' terminology");
     assert.deepEqual(lessons.filter((card) => card.href).map((card) => [card.id, card.href]),
         [["lesson-binary-piano", "/learning-pathways/lesson-binary-piano.html"], ["lesson-encoding-binary", "/learning-pathways/lesson-encoding-binary.html"],
