@@ -104,6 +104,17 @@
     "visual": { "icon": "01" }
   },
   {
+    "id": "project-management",
+    "title": "Project Management",
+    "summary": "Plan and track digital projects, manage files and assets, use testing and feedback to guide decisions, and prepare clear handovers.",
+    "yearLevel": "MiddleDTECH",
+    "area": "Project Management",
+    "status": "active",
+    "cardType": "unit",
+    "href": "/learning-pathways/project-management.html",
+    "visual": { "icon": "PM" }
+  },
+  {
     "id": "lesson-binary-piano",
     "title": "Binary Piano",
     "summary": "Build or use the binary place-value model; identify 0/1 and place values.",

@@ -92,7 +92,7 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
         if (!hasDatabase) return normalizeCards(JSON.parse(await fs.readFile(seedFile, "utf8")));
         await ensureSchema();
         const seed = normalizeCards(JSON.parse(await fs.readFile(seedFile, "utf8")));
-        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 20)
+        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 21)
             ON CONFLICT (id) DO NOTHING`, [JSON.stringify(seed)]);
         // Add the curriculum starter cards once without replacing existing cards or restoring later deletions.
         await pool.query(`UPDATE learning_pathways_library_store AS library
@@ -161,7 +161,7 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
             ), '[]'::jsonb), seed_version = 6, updated_at = NOW()
             WHERE id = 'default' AND seed_version < 6`, [JSON.stringify(curriculumLinks)]);
         // Add the Digital Systems unit cards once; later admin deletions are not restored.
-        const units = seed.filter((card) => card.cardType === "unit");
+        const units = seed.filter((card) => card.cardType === "unit" && card.id !== "project-management");
         await pool.query(`UPDATE learning_pathways_library_store AS library
             SET cards = library.cards || COALESCE((
                 SELECT jsonb_agg(unit.card)
@@ -358,6 +358,18 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
                 )
             ), '[]'::jsonb), seed_version = 20, updated_at = NOW()
             WHERE id = 'default' AND seed_version < 20`, [JSON.stringify(imageActivity)]);
+        // Add the MiddleDTECH Project Management unit once without restoring later deletions.
+        const projectManagementUnit = seed.filter((card) => card.id === "project-management" && card.cardType === "unit");
+        await pool.query(`UPDATE learning_pathways_library_store AS library
+            SET cards = library.cards || COALESCE((
+                SELECT jsonb_agg(unit.card)
+                FROM jsonb_array_elements($1::jsonb) AS unit(card)
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM jsonb_array_elements(library.cards) AS existing(card)
+                    WHERE existing.card ->> 'id' = unit.card ->> 'id'
+                )
+            ), '[]'::jsonb), seed_version = 21, updated_at = NOW()
+            WHERE id = 'default' AND seed_version < 21`, [JSON.stringify(projectManagementUnit)]);
         const initialized = await pool.query("SELECT cards FROM learning_pathways_library_store WHERE id = 'default'");
         return normalizeCards(initialized.rows[0].cards);
     }
@@ -368,8 +380,8 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
             return;
         }
         await readCards();
-        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 20)
-            ON CONFLICT (id) DO UPDATE SET cards = EXCLUDED.cards, seed_version = 20, updated_at = NOW()`, [JSON.stringify(cards)]);
+        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 21)
+            ON CONFLICT (id) DO UPDATE SET cards = EXCLUDED.cards, seed_version = 21, updated_at = NOW()`, [JSON.stringify(cards)]);
     }
 
     const load = (admin) => async (_req, res) => {

@@ -125,6 +125,16 @@ async function testDashboard() {
     assert.equal(grid.children[0].scrolled, true, "#card-<id> scrolls to the requested Unit card");
     delete Element.prototype.scrollIntoView;
     delete context.location;
+    responseCards = [{ ...sample, id: "project-management", title: "Project Management", cardType: "unit",
+        yearLevel: "MiddleDTECH", area: "Project Management", href: "/learning-pathways/project-management.html" }];
+    context.location = { search: "?schoolYear=9&type=unit", hash: "#card-project-management" };
+    vm.runInContext(fs.readFileSync(path.join(root, "practical-skills/app.js"), "utf8"), context);
+    await tick();
+    assert.equal(grid.children.length, 1, "The MiddleDTECH Unit Plans filter finds Project Management");
+    assert.equal(grid.children[0].id, "card-project-management");
+    assert.equal(grid.children[0].href, "/learning-pathways/project-management.html");
+    assert.ok(schoolYears.children.some((pill) => pill.textContent === "Year 9"), "The Year 9 filter is available for MiddleDTECH units");
+    delete context.location;
     const lessonPalette = dashboard.match(/data-library-lesson-palette="([^"]+)"/)?.[1];
     assert.match(lessonPalette, /#a35200/, "Lessons use their own amber palette");
     Object.assign(config.dataset, { libraryLessonLabel: "Lessons", libraryLessonPalette: lessonPalette });
@@ -295,7 +305,8 @@ async function main() {
     const plusActivities = (cards) => normalizeCards([...cards, ...activities.filter((activity) =>
         activity.id !== "activity-representing-images" && !cards.some((card) => card.id === activity.id))]);
     const plusLessons = (cards) => plusActivities([...cards, ...lessons.filter((lesson) => !cards.some((card) => card.id === lesson.id))]);
-    const plusUnits = (cards) => plusLessons([...cards, ...units.filter((unit) => !cards.some((card) => card.id === unit.id))]);
+    const plusUnits = (cards) => plusLessons([...cards, ...units.filter((unit) => unit.id !== "project-management"
+        && !cards.some((card) => card.id === unit.id))]);
     assert.deepEqual(strands.map((card) => card.title), ["Digital systems", "Programming & Algorithms", "Data and Information",
         "Digital citizenship", "Systems and control"]);
     assert.ok(strands.every((card) => card.area === card.title && card.yearLevel ===
@@ -326,10 +337,16 @@ async function main() {
         }
     }
     assert.deepEqual(units.map((card) => [card.title, card.strand, card.area]), [
-        ["Infrastructure & Networking", "digital-systems", "Digital systems"], ["Binary & Data", "digital-systems", "Digital systems"]]);
+        ["Infrastructure & Networking", "digital-systems", "Digital systems"], ["Binary & Data", "digital-systems", "Digital systems"],
+        ["Project Management", undefined, "Project Management"]]);
     assert.equal(units.find((card) => card.id === "infrastructure-and-networking").href, "", "Infrastructure & Networking stays display-only");
     assert.equal(units.find((card) => card.id === "binary-and-data").href, "/learning-pathways/binary-and-data.html",
         "Binary & Data opens its Unit Plan page");
+    const projectManagementUnit = units.find((card) => card.id === "project-management");
+    assert.deepEqual([projectManagementUnit.yearLevel, projectManagementUnit.href], [
+        "MiddleDTECH", "/learning-pathways/project-management.html"]);
+    assert.equal(fs.existsSync(path.join(root, "learning-pathways/project-management.html")), true,
+        "The MiddleDTECH Project Management unit links to its plan");
     const unitPlan = fs.readFileSync(path.join(root, "learning-pathways/binary-and-data.html"), "utf8");
     const unitPlanIds = [...unitPlan.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(unitPlanIds).size, unitPlanIds.length, "Unit Plan IDs are unique");
@@ -371,6 +388,56 @@ async function main() {
     assert.doesNotMatch(unitPlan, /unit-status existing/, "Sequence cards do not show Existing badges");
     assert.match(unitPlan, /class="hero practical-skills-hero unit-plan-hero"/);
     assert.match(unitPlan, /href="\/learning-pathways\/digital-systems\.html"/);
+    const projectManagementPage = fs.readFileSync(path.join(root, "learning-pathways/project-management.html"), "utf8");
+    const projectManagementIds = [...projectManagementPage.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(projectManagementIds).size, projectManagementIds.length, "Project Management page IDs are unique");
+    for (const anchor of projectManagementPage.matchAll(/href="#([^"]+)"/g)) {
+        assert.ok(projectManagementIds.includes(anchor[1]), "Project Management section links resolve");
+    }
+    const projectManagementJumpLinks = [...projectManagementPage
+        .match(/<nav class="panel-section curriculum-jump-links"[\s\S]*?<\/nav>/)[0]
+        .matchAll(/href="#([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(projectManagementJumpLinks,
+        [...projectManagementPage.matchAll(/<h2 id="([^"]+)"/g)].map((match) => match[1])
+            .filter((id) => !["on-this-page"].includes(id)),
+        "Project Management On This Page links follow the unit plan sections");
+    assert.match(projectManagementPage, /href="\/learning-pathways\/\?schoolYear=9&amp;type=unit#card-project-management"/,
+        "The page links back to the MiddleDTECH Unit Plans card");
+    for (const heading of ["Context and Rationale", "Aims of the Theme", "Contexts of Learning",
+        "School Values in this Theme", "Big Ideas", "Ministry of Education &bull; Knowledge and Practices",
+        "Practical Learning Sequence", "Assessment and Final Submission"]) {
+        assert.ok(projectManagementPage.includes(`>${heading}</h2>`), `Project Management includes ${heading}`);
+    }
+    const projectMinistry = projectManagementPage.match(/<section class="panel-section" aria-labelledby="ministry-knowledge-practices">([\s\S]*?)<\/section>/)[1];
+    assert.ok(projectManagementPage.indexOf('id="big-ideas"') < projectManagementPage.indexOf('id="ministry-knowledge-practices"') &&
+        projectManagementPage.indexOf('id="ministry-knowledge-practices"') < projectManagementPage.indexOf('id="learning-sequence"'),
+        "Project Management Ministry statements immediately precede the learning sequence");
+    for (const statement of [
+        "Digital media development uses tools, assets, file formats, organised workflows, versions, exports, and evidence to support quality and continuity.",
+        "Create, manage, and refine digital assets and files using appropriate tools, formats, naming, versions, exports, backups, and evidence.",
+        "Apply appropriate processes when creating, sourcing, modifying, using, or sharing digital content, code, and data throughout the development of digital outcomes.",
+        "A manageable digital project has a brief, purpose, user or audience, context, platform, requirements, scope, constraints, timeline, and responsible practice considerations.",
+        "Intellectual property rights influence how technological outcomes are created, shared, used, and protected.",
+        "Design, develop, test, and refine a manageable digital outcome using a brief, requirements, scope, design representations, technical trialling, user or audience feedback, organised workflow, and evidence.",
+        "Use testing, malfunction and failure analysis, stakeholder critique, and performance data to justify refinements and evaluate fitness for purpose, demonstrating increasing independence."
+    ]) assert.ok(projectMinistry.includes(statement), "The Ministry statement is quoted exactly");
+    assert.match(projectMinistry, /During Year 9[\s\S]*?How this unit contributes[\s\S]*?During Year 10[\s\S]*?How this unit contributes/);
+    assert.match(projectManagementPage, /href="https:\/\/docs\.google\.com\/presentation\/d\/1kT7DzIvXooAsa_sDOUhdNmgkADbLbg_tH3YuAfeohec\/edit\?usp=sharing"/);
+    const projectSequence = projectManagementPage.match(/<ol class="unit-sequence unit-sequence-core project-management-sequence">([\s\S]*?)<\/ol>/)[1];
+    const projectLessons = [...projectSequence.matchAll(/<li class="unit-step">([\s\S]*?)<\/li>/g)].map((match) => match[1]);
+    assert.equal(projectLessons.length, 10, "Project Management lists all ten lessons");
+    assert.deepEqual(projectLessons.map((lesson) => lesson.match(/<h3>([\s\S]*?) <span class="unit-status planned">Planned<\/span><\/h3>/)?.[1]), [
+        "Trello", "GitHub", "Backing Up with OneDrive and Google Drive", "Managing Assets", "Exporting",
+        "Copyright and Using Templates", "Reuse and Sustainability", "Development Steps When Working with a Client",
+        "Time Management", "Prioritisation and Future-Proofing"
+    ], "All lessons are ordered and marked planned until a teacher page exists");
+    assert.doesNotMatch(projectSequence, /unit-step-lesson-link|>Lesson</, "No unbuilt teacher page is linked");
+    for (const pathway of ["Kit Testers", "Own Project"]) assert.match(projectManagementPage, new RegExp(`<h3>${pathway}</h3>`));
+    assert.match(projectManagementPage, /Trello Report using the SeniorDTECH format/);
+    assert.match(projectManagementPage, /href="\/task-list\.html#task-list-trello-report-title"/);
+    assert.match(fs.readFileSync(path.join(root, "task-list.html"), "utf8"), /id="task-list-trello-report-title"/,
+        "The existing SeniorDTECH Trello Report resource link resolves");
+    assert.match(projectManagementPage, /project-management-unit-plan-hero/);
     assert.deepEqual(lessons.map((card) => [card.sequence, card.title, card.status]), [
         [1, "Binary Piano", "active"], [2, "Encoding Binary", "active"], [3, "Decoding Binary", "active"],
         [4, "Representing Images", "active"], [5, "Text Compression", "active"], [6, "Parity Game", "active"],
@@ -678,11 +745,12 @@ async function main() {
     let testVersion18 = false;
     let testVersion19 = false;
     let testVersion20 = false;
+    let testVersion21 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 20;
+            seedVersion = 21;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -833,6 +901,13 @@ async function main() {
                 stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
             }
             seedVersion = 20;
+        }
+        if (sql.includes("seed_version < 21") && seedVersion < 21 && testVersion21) {
+            const added = JSON.parse(params[0]);
+            assert.deepEqual(added.map((card) => card.id), ["project-management"],
+                "Version 21 only adds the MiddleDTECH Project Management unit");
+            stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
+            seedVersion = 21;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -1102,6 +1177,24 @@ async function main() {
         assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), plusActivities([sample]),
             "Older activity migration does not add the new image activity without its parents");
         testVersion20 = false;
+        testVersion21 = true;
+        const seededProjectManagement = units.find((card) => card.id === "project-management");
+        stored = [sample];
+        seedVersion = 20;
+        const projectManagementMigrated = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(projectManagementMigrated, normalizeCards([sample, seededProjectManagement]),
+            "Version 21 adds the MiddleDTECH Project Management unit once");
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), projectManagementMigrated,
+            "Version 21 does not duplicate Project Management");
+        stored = [sample, { ...seededProjectManagement, title: "Edited Project Management" }];
+        seedVersion = 20;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[1].title,
+            "Edited Project Management", "Version 21 preserves an existing unit with the same ID");
+        stored = [sample];
+        seedVersion = 21;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]),
+            "Version 21 does not restore a later-deleted Project Management unit");
+        testVersion21 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;

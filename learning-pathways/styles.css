@@ -888,6 +888,54 @@
     margin-top: 0;
 }
 
+.unit-plan-hero.project-management-unit-plan-hero .hero-panel {
+    background: linear-gradient(120deg, #163a5c 0%, #1f5f8b 100%);
+}
+
+.project-management-unit-plan .curriculum-jump-links {
+    border-left-color: #68b7df;
+    background: linear-gradient(135deg, #12304d 0%, #1f5f8b 100%);
+}
+
+.project-management-unit-plan .context-year-card {
+    border-left-color: #2b87b6;
+    background: #eef5fc;
+}
+
+.project-management-unit-plan .context-year-card h3,
+.project-management-unit-plan .context-year-card h4 {
+    color: #163a5c;
+}
+
+.project-management-unit-plan .project-management-context-card {
+    border-left-color: #2f8f4e;
+    background: #f0f8f1;
+}
+
+.project-management-unit-plan .project-management-sequence .unit-step {
+    border-color: #8ebba0;
+    background: #f2faf4;
+}
+
+.project-management-unit-plan .project-management-sequence .unit-step h3 {
+    color: #1f6b3a;
+}
+
+.project-management-unit-plan .project-management-sequence .unit-step-number {
+    background: linear-gradient(135deg, #1f6b3a 0%, #2f9e55 100%);
+}
+
+.project-management-unit-plan .project-management-submission {
+    margin-top: 20px;
+    border-color: #b7d3e8;
+    border-left-color: #2b87b6;
+    background: #f0f6fb;
+}
+
+.project-management-unit-plan .project-management-submission h3 {
+    color: #163a5c;
+}
+
 .unit-plan-hero .hero-panel {
     background: linear-gradient(120deg, #7d1530 0%, #c8364f 56%, #ec6f63 100%);
 }

@@ -137,13 +137,16 @@ and Representing Images digital activity.
 Version 20 adds that activity only when its unit and lesson exist. Students
 check three binary pixel grids to reveal WHS; their work saves automatically
 and the Task List marks the activity complete when all grids are checked.
+Version 21 adds the MiddleDTECH **Project Management** Unit card once without
+restoring later deletions. The Unit links to `project-management.html`.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 
 Each card has a `cardType` of `strand` (default, footer **Curriculum Elements**,
 Pathways blue) or `unit` (footer **Units**, crimson/coral palette distinct from
 every other library). Unit cards keep an optional `strand` ID naming their parent
-strand; both current units belong to `digital-systems`. The dashboard has a
+strand; the Digital Systems units belong to `digital-systems`, and Project
+Management is a MiddleDTECH unit. The dashboard has a
 **Card Type** filter, lists strands before units, and the admin editor has a Card
 Type field. Units are display-only for now and are excluded from the student
 Task List, which still lists strand names only. They are the planned hook for
