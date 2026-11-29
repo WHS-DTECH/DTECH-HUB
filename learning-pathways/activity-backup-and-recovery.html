@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Activity: Backup and Recovery | Project Management | DTECH-HUB</title>
-    <meta name="description" content="Back up a working file in Google Drive and OneDrive, reopen both copies, and share evidence.">
+    <title>Activity: Set Up and Test Cloud Backup | Project Management | DTECH-HUB</title>
+    <meta name="description" content="Check OneDrive and test Google Drive backup and recovery.">
     <meta name="hub-google-client-id" content="239433605438-ur2omagmkluhhn7i319g0i82l4l5l1j8.apps.googleusercontent.com">
     <meta name="hub-google-allowed-domain" content="westlandhigh.school.nz">
     <link rel="icon" href="../images/favicon.ico">
@@ -21,8 +21,8 @@
             <div class="hero-panel practical-skills-panel">
                 <div class="hero-copy">
                     <p class="eyebrow">PROJECT MANAGEMENT | LESSON 3 | ACTIVITY</p>
-                    <h1>Backup and Recovery Activity</h1>
-                    <p class="hero-text">Make two backup copies of a working file and check that you can reopen them.</p>
+                    <h1>Set Up and Test Cloud Backup</h1>
+                    <p class="hero-text">Check your OneDrive setup and practise recovering a Google Drive backup.</p>
                 </div>
                 <aside class="hero-stats" aria-label="Page actions">
                     <div class="stat-card">
@@ -37,26 +37,55 @@
             <section class="panel-section activity-mission" aria-labelledby="backup-mission">
                 <p class="section-kicker">Project Management &bull; Lesson 3 &bull; Activity</p>
                 <h2 id="backup-mission">Your Mission</h2>
-                <p>Create a backup in Google Drive and another in OneDrive. Reopen each copy and share evidence of your checks.</p>
+                <p>Check that your Dream Survey is in OneDrive online, then test a Google Drive backup and recovery for a Minecraft world or Unity project.</p>
             </section>
             <section class="panel-section" aria-labelledby="backup-steps">
-                <h2 id="backup-steps">Back up and reopen a working file</h2>
+                <h2 id="backup-steps">Set up and test cloud backup</h2>
                 <ol class="lesson-timeline project-management-lesson-timeline">
                     <li class="lesson-phase"><span class="project-management-step-number" aria-hidden="true">1</span><div>
-                        <h3>Choose a safe file to practise with</h3>
-                        <p>Choose a non-sensitive file from your project or your Files &amp; Folders Kit work that you are allowed to copy. Keep the original unchanged and use your school accounts and approved project folders.</p>
+                        <h3>Check OneDrive and find your Dream Survey</h3>
+                        <ol>
+                            <li>Open the <strong>blue OneDrive cloud</strong> beside the Windows clock. Check that you&rsquo;re signed in with your <strong>school account</strong> and that sync is up to date.</li>
+                            <li>Open <a href="https://www.office.com/" target="_blank" rel="noopener noreferrer">OneDrive in your browser</a> and find your <strong>Dream Survey</strong>. Take a screenshot showing the filename and the folder it&rsquo;s in.</li>
+                            <li>Return here, select <strong>Upload OneDrive screenshot</strong>, and check that your screenshot appears. If sync shows an error or you can&rsquo;t find your file online, record what you checked and ask your teacher for help.</li>
+                        </ol>
+                        <form id="cloud-screenshot-form">
+                            <label for="cloud-screenshot">Upload OneDrive screenshot</label>
+                            <input id="cloud-screenshot" type="file" accept="image/png,image/jpeg,image/webp" required>
+                            <button class="button button-primary" type="submit">Upload OneDrive screenshot</button>
+                        </form>
+                        <p>PNG, JPEG or WebP, up to 5 MB. Your latest screenshot is saved in DTECH-HUB for you and teachers to review.</p>
+                        <p id="cloud-screenshot-status" role="status" aria-live="polite"></p>
+                        <img id="cloud-screenshot-preview" alt="Your saved OneDrive screenshot" hidden>
                     </div></li>
                     <li class="lesson-phase"><span class="project-management-step-number" aria-hidden="true">2</span><div>
-                        <h3>Make a backup in both services</h3>
-                        <p>Save a clearly named copy in the approved <strong>Google Drive</strong> folder and another in the approved <strong>OneDrive</strong> folder. Include the project name and the word <strong>backup</strong> in each filename. Do not change sharing to &ldquo;anyone with the link.&rdquo;</p>
-                        <a class="lesson-activity-pill" href="https://drive.google.com/" target="_blank" rel="noopener noreferrer">Open Google Drive</a>
-                        <a class="lesson-activity-pill" href="https://www.office.com/" target="_blank" rel="noopener noreferrer">Open Microsoft 365 / OneDrive</a>
+                        <h3>Set up and test a Google Drive backup</h3>
+                        <p>Choose the route that fits your project. You can test both if you have time.</p>
+                        <h4>Minecraft Player Kit</h4>
+                        <p>Follow Google Drive Setup. Export a Minecraft world and save the export in Google Drive. Find it again, download it, and import it to check that the recovered world opens.</p>
+                        <a class="lesson-activity-pill" href="/practical-skills/kit-worksheet.html?kit=kit-minecraft&amp;activity=5">Google Drive Setup</a>
+                        <a class="lesson-activity-pill" href="/practical-skills/kit-worksheet.html?kit=kit-minecraft&amp;activity=0">Export &amp; Submit</a>
+                        <a class="lesson-activity-pill" href="/practical-skills/kit-worksheet.html?kit=kit-minecraft&amp;activity=1">Download &amp; Import</a>
+                        <h4>Unity Setup Kit</h4>
+                        <p>Follow Google Drive Backup for your Unity project. Find the backup in Google Drive, recover it to a separate folder, and check that the recovered project opens in Unity.</p>
+                        <a class="lesson-activity-pill" href="/practical-skills/kit-worksheet.html?kit=kit-unity-setup-kit&amp;activity=3">Google Drive Backup</a>
                     </div></li>
                     <li class="lesson-phase"><span class="project-management-step-number" aria-hidden="true">3</span><div>
-                        <h3>Verify both copies and share your evidence</h3>
-                        <p>Open each saved copy from its cloud folder. Check that the filename and contents are correct and that you can find the file again. On your <strong>Lesson 3 Trello card</strong>, record what you checked and add two labelled Share links: <strong>Google Drive backup</strong> and <strong>OneDrive backup</strong>. Share with your teacher using school-account access and check that your teacher can open both copies.</p>
+                        <h3>Record your result in Trello</h3>
+                        <p>On your <strong>Lesson 3 Trello card</strong>, record which kit route you tested, which file you backed up, and whether the recovered world or project opened. Add labelled <strong>Share</strong> links for the files you worked with or created, and check that your teacher can open them. If a step was unclear or blocked, record the step and what happened.</p>
                     </div></li>
                 </ol>
+            </section>
+            <section class="panel-section" aria-labelledby="cloud-teacher-review">
+                <h2 id="cloud-teacher-review">Teacher screenshot review</h2>
+                <p>Teachers can enter a student&rsquo;s school email to review their saved OneDrive screenshot.</p>
+                <form id="cloud-teacher-form">
+                    <label for="cloud-student-email">Student school email</label>
+                    <input id="cloud-student-email" type="email" required>
+                    <button class="button button-secondary" type="submit">Open student screenshot</button>
+                </form>
+                <p id="cloud-teacher-status" role="status" aria-live="polite"></p>
+                <img id="cloud-teacher-preview" alt="Student's saved OneDrive screenshot" hidden>
             </section>
         </main>
         <footer id="global-footer" class="global-hub-footer">
@@ -65,5 +94,6 @@
         </footer>
     </div>
     <script src="../script.js"></script>
+    <script src="cloud-backup-activity.js"></script>
 </body>
 </html>

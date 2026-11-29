@@ -504,15 +504,19 @@ async function main() {
     assert.match(kitTest, /what you expect to happen[\s\S]*?record where you got stuck before asking for help/);
     assert.match(kitTest, /activity and step[\s\S]*?expected result[\s\S]*?actual result[\s\S]*?Pass[\s\S]*?Issue[\s\S]*?Blocked[\s\S]*?labelled[\s\S]*?Share[\s\S]*?what would help the next learner/);
     assert.match(kitTest, /Class checkpoint:[\s\S]*?Which activities did we cover\?[\s\S]*?Dream Survey[\s\S]*?Rattlesnakes/);
-    assert.match(backupsLessonPage, /<h2 id="part-three">Part 3 &mdash; Back up and reopen a working file/);
-    assert.match(backupsLessonPage, /href="\/learning-pathways\/activity-backup-and-recovery\.html">Open Backup and Recovery Activity<\/a>/);
+    assert.match(backupsLessonPage, /<h2 id="part-three">Part 3 &mdash; Set Up and Test Cloud Backup/);
+    assert.match(backupsLessonPage, /href="\/learning-pathways\/activity-backup-and-recovery\.html">Open Cloud Backup Setup Activity<\/a>/);
     const backupActivityPage = fs.readFileSync(path.join(root, "learning-pathways/activity-backup-and-recovery.html"), "utf8");
     assert.match(backupActivityPage, /href="\/learning-pathways\/\?type=activity#card-activity-backup-and-recovery"/);
     assert.match(backupActivityPage, /href="\/learning-pathways\/lesson-project-management-backups\.html"/);
-    assert.match(backupActivityPage, /non-sensitive file[\s\S]*?Files &amp; Folders Kit work[\s\S]*?Keep the original unchanged/);
-    assert.match(backupActivityPage, /Google Drive[\s\S]*?OneDrive[\s\S]*?approved[\s\S]*?backup/);
-    assert.match(backupActivityPage, /Do not change sharing to &ldquo;anyone with the link\.&rdquo;/);
-    assert.match(backupActivityPage, /Open each saved copy[\s\S]*?filename and contents[\s\S]*?Lesson 3 Trello card[\s\S]*?Google Drive backup[\s\S]*?OneDrive backup[\s\S]*?teacher can open both copies/);
+    assert.match(backupActivityPage, /blue OneDrive cloud[\s\S]*?school account[\s\S]*?sync is up to date/);
+    assert.match(backupActivityPage, /Dream Survey[\s\S]*?filename and the folder[\s\S]*?Upload OneDrive screenshot/);
+    for (const [kit, index] of [["kit-minecraft", 5], ["kit-minecraft", 0], ["kit-minecraft", 1], ["kit-unity-setup-kit", 3]]) {
+        assert.ok(backupActivityPage.includes(`kit=${kit}&amp;activity=${index}`));
+    }
+    assert.match(backupActivityPage, /download it, and import it[\s\S]*?recovered world opens/);
+    assert.match(backupActivityPage, /separate folder[\s\S]*?recovered project opens in Unity/);
+    assert.match(backupActivityPage, /Lesson 3 Trello card[\s\S]*?kit route[\s\S]*?file you backed up[\s\S]*?Share[\s\S]*?teacher can open/);
     const teacherKey = backupsLessonPage.match(/<details class="project-management-teacher-note">([\s\S]*?)<\/details>/)?.[1];
     assert.ok(teacherKey, "The Lesson 3 answer is inside a collapsed teacher-key disclosure");
     assert.match(teacherKey, /8 May 2024, 4:25 pm NZ time/);
@@ -858,11 +862,12 @@ async function main() {
     let testVersion22 = false;
     let testVersion23 = false;
     let testVersion24 = false;
+    let testVersion25 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 24;
+            seedVersion = 25;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -1048,6 +1053,15 @@ async function main() {
                 stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
             }
             seedVersion = 24;
+        }
+        if (sql.includes("seed_version < 25") && seedVersion < 25 && testVersion25) {
+            stored = stored.map((card) => card.id === "activity-backup-and-recovery" ? {
+                ...card,
+                title: card.title === "Backup and Recovery Activity" ? "Set Up and Test Cloud Backup" : card.title,
+                summary: card.summary === "Back up a working file in Google Drive and OneDrive, reopen the copies, and share evidence."
+                    ? "Check OneDrive and test Google Drive backup and recovery for a Minecraft world or Unity project." : card.summary
+            } : card);
+            seedVersion = 25;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -1392,6 +1406,20 @@ async function main() {
         seedVersion = 24;
         assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample, projectManagementParent]));
         testVersion24 = false;
+        testVersion25 = true;
+        const oldBackup = { ...backupActivity, title: "Backup and Recovery Activity",
+            summary: "Back up a working file in Google Drive and OneDrive, reopen the copies, and share evidence." };
+        stored = [sample, oldBackup];
+        seedVersion = 24;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample, backupActivity]));
+        stored = [{ ...oldBackup, title: "Custom title", summary: "Custom summary" }];
+        seedVersion = 24;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(),
+            normalizeCards([{ ...oldBackup, title: "Custom title", summary: "Custom summary" }]));
+        stored = [sample];
+        seedVersion = 24;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]));
+        testVersion25 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;

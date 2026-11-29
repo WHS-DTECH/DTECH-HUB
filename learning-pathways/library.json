@@ -338,8 +338,8 @@
   },
   {
     "id": "activity-backup-and-recovery",
-    "title": "Backup and Recovery Activity",
-    "summary": "Back up a working file in Google Drive and OneDrive, reopen the copies, and share evidence.",
+    "title": "Set Up and Test Cloud Backup",
+    "summary": "Check OneDrive and test Google Drive backup and recovery for a Minecraft world or Unity project.",
     "yearLevel": "MiddleDTECH",
     "area": "Project Management",
     "status": "active",

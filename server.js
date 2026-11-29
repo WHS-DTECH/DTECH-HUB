@@ -6382,6 +6382,9 @@ app.get("/practical-skills/library.json", kitPublication.requireLibraryAccess, a
   }
 });
 require("./learning-pathways/library-store").registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, requireActivityWriteAccess });
+require("./learning-pathways/cloud-backup-store").registerCloudBackup(app, {
+  pool, hasDatabase, schoolDomain: SCHOOL_EMAIL_DOMAIN, requireTeacherAccess: requireActivityWriteAccess
+});
 async function getStaffMembers() {
   return (await getStaffDirectoryRows()).flatMap((row) => {
     const name = [row.last_name, row.first_name].map((part) => String(part || "").trim()).filter(Boolean).join(", ");
