@@ -156,11 +156,12 @@ Lesson 3 links to `activity-recover-google-docs-version.html` for the
 student version-history investigation. Migration v23 adds its activity card
 once when the Project Management unit exists, without restoring later deletions.
 Lesson 3 also links to `activity-backup-and-recovery.html`, where students
-check OneDrive and test a Minecraft or Unity Google Drive recovery. One
+check OneDrive and set up a Minecraft or Unity Google Drive backup. One
 OneDrive screenshot per student is saved in PostgreSQL; students and verified
 teachers can review it on the activity page. A new upload replaces the previous
 one. Migration v24 publishes its activity card once when the Project Management
-unit exists; v25 updates only its unchanged default title and summary.
+unit exists; migrations v25 and v26 update only its unchanged default title
+and summary.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 

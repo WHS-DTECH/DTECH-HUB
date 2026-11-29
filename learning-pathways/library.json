@@ -338,8 +338,8 @@
   },
   {
     "id": "activity-backup-and-recovery",
-    "title": "Set Up and Test Cloud Backup",
-    "summary": "Check OneDrive and test Google Drive backup and recovery for a Minecraft world or Unity project.",
+    "title": "Setup backup",
+    "summary": "Check OneDrive and set up Google Drive backup with the Minecraft Player Kit or Unity Setup Kit.",
     "yearLevel": "MiddleDTECH",
     "area": "Project Management",
     "status": "active",

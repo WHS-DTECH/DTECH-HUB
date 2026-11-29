@@ -92,7 +92,7 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
         if (!hasDatabase) return normalizeCards(JSON.parse(await fs.readFile(seedFile, "utf8")));
         await ensureSchema();
         const seed = normalizeCards(JSON.parse(await fs.readFile(seedFile, "utf8")));
-        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 25)
+        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 26)
             ON CONFLICT (id) DO NOTHING`, [JSON.stringify(seed)]);
         // Add the curriculum starter cards once without replacing existing cards or restoring later deletions.
         await pool.query(`UPDATE learning_pathways_library_store AS library
@@ -429,6 +429,20 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
                 FROM jsonb_array_elements(library.cards) WITH ORDINALITY AS existing(card, position)
             ), '[]'::jsonb), seed_version = 25, updated_at = NOW()
             WHERE id = 'default' AND seed_version < 25`);
+        // Rename the unedited backup activity without replacing custom metadata or restoring deletions.
+        await pool.query(`UPDATE learning_pathways_library_store AS library
+            SET cards = COALESCE((
+                SELECT jsonb_agg(
+                    CASE WHEN existing.card ->> 'id' = 'activity-backup-and-recovery' THEN
+                        existing.card
+                        || CASE WHEN existing.card ->> 'title' = 'Set Up and Test Cloud Backup'
+                            THEN jsonb_build_object('title', 'Setup backup') ELSE '{}'::jsonb END
+                        || CASE WHEN existing.card ->> 'summary' = 'Check OneDrive and test Google Drive backup and recovery for a Minecraft world or Unity project.'
+                            THEN jsonb_build_object('summary', 'Check OneDrive and set up Google Drive backup with the Minecraft Player Kit or Unity Setup Kit.') ELSE '{}'::jsonb END
+                    ELSE existing.card END ORDER BY existing.position)
+                FROM jsonb_array_elements(library.cards) WITH ORDINALITY AS existing(card, position)
+            ), '[]'::jsonb), seed_version = 26, updated_at = NOW()
+            WHERE id = 'default' AND seed_version < 26`);
         const initialized = await pool.query("SELECT cards FROM learning_pathways_library_store WHERE id = 'default'");
         return normalizeCards(initialized.rows[0].cards);
     }
@@ -439,8 +453,8 @@ function registerLearningPathways(app, { pool, hasDatabase, requireAdminAccess, 
             return;
         }
         await readCards();
-        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 25)
-            ON CONFLICT (id) DO UPDATE SET cards = EXCLUDED.cards, seed_version = 25, updated_at = NOW()`, [JSON.stringify(cards)]);
+        await pool.query(`INSERT INTO learning_pathways_library_store (id, cards, seed_version) VALUES ('default', $1::jsonb, 26)
+            ON CONFLICT (id) DO UPDATE SET cards = EXCLUDED.cards, seed_version = 26, updated_at = NOW()`, [JSON.stringify(cards)]);
     }
 
     const load = (admin) => async (_req, res) => {
