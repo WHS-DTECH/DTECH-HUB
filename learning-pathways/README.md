@@ -142,6 +142,12 @@ restoring later deletions. The Unit links to `project-management.html`.
 `lesson-project-management-trello.html` is Lesson 1's teacher page. The unit
 sequence links to it and no longer labels Trello as Planned; later lessons stay
 Planned until their teacher pages exist.
+Lesson 1 links separately to the repeatable setup guide
+`practical-skills/trello-licence-kit.html` and the interactive
+`activity-trello-status.html`. The guide is a standalone Licence Kit Library
+card. The activity gives retryable placement feedback and does not save answers
+or add a Task List completion. Migration v22 adds its activity card once when
+the Project Management unit exists, without restoring later deletions.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 

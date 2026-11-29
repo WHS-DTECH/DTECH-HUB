@@ -2122,3 +2122,186 @@ button.image-pixel:focus-visible { outline: 3px solid #de8b05; outline-offset: 2
         break-inside: avoid;
     }
 }
+
+.trello-status-activity .trello-status-part > p:not(.encoding-part-label) {
+    line-height: 1.6;
+}
+
+.trello-status-practice-cards {
+    display: grid;
+    gap: 14px;
+}
+
+.trello-status-practice-card {
+    padding: 16px;
+    border: 1px solid #bfe3c6;
+    border-radius: 14px;
+    background: #f7fcf8;
+}
+
+.trello-status-card-text {
+    margin: 0 0 12px;
+    font-weight: 700;
+    line-height: 1.55;
+}
+
+.trello-status-choice-group {
+    min-width: 0;
+    margin: 12px 0;
+    padding: 0;
+    border: 0;
+}
+
+.trello-status-choice-group legend {
+    margin-bottom: 8px;
+    color: #33475b;
+    font-weight: 700;
+}
+
+.trello-status-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.trello-status-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 2px solid #cfe3d3;
+    border-radius: 10px;
+    background: #fff;
+    color: #1c5130;
+    cursor: pointer;
+    font-weight: 800;
+}
+
+.trello-status-option:has(input:checked) {
+    border-color: #1f6b3a;
+    background: #e7f5eb;
+    box-shadow: 0 0 0 2px rgba(31, 107, 58, 0.14);
+}
+
+.trello-status-option:focus-within {
+    outline: 3px solid #68b7df;
+    outline-offset: 2px;
+}
+
+.trello-status-option input {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    accent-color: #1f6b3a;
+}
+
+.trello-status-check-button {
+    margin-top: 4px;
+}
+
+.trello-status-check-button:disabled {
+    cursor: default;
+    opacity: 0.75;
+}
+
+.trello-status-feedback {
+    min-height: 1.5em;
+    margin: 10px 0 0;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.trello-status-feedback[data-tone="good"] {
+    color: #15502b;
+}
+
+.trello-status-feedback[data-tone="hint"] {
+    color: #7a4b00;
+}
+
+.trello-status-update-count {
+    display: inline-block;
+    margin: 8px 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #e7f5eb;
+    color: #1f6b3a;
+    font-weight: 800;
+}
+
+.trello-status-update {
+    min-height: 1.5em;
+    margin: 8px 0;
+    font-weight: 700;
+    line-height: 1.55;
+}
+
+.trello-status-current-board {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.trello-status-column {
+    min-width: 0;
+    min-height: 100px;
+    padding: 10px;
+    border: 1px solid #b9d1c0;
+    border-radius: 10px;
+    background: #eef6f0;
+}
+
+.trello-status-column h3 {
+    margin: 0 0 8px;
+    color: #1f6b3a;
+    font-size: 0.95rem;
+}
+
+.trello-status-board-card {
+    padding: 10px;
+    border: 1px solid #d5e0d7;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 4px rgba(20, 50, 30, 0.08);
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.trello-status-empty {
+    margin: 0;
+    color: #607466;
+    font-size: 0.82rem;
+}
+
+.trello-status-finished {
+    margin-top: 16px;
+    padding: 16px;
+    border: 2px solid #bfe3c6;
+    border-radius: 12px;
+    background: #f4fbf5;
+}
+
+.trello-status-finished h3 {
+    margin: 0 0 8px;
+    color: #1f6b3a;
+}
+
+.trello-status-finished > p {
+    line-height: 1.55;
+}
+
+@media (max-width: 600px) {
+    .trello-status-options,
+    .trello-status-current-board {
+        grid-template-columns: 1fr;
+    }
+
+    .trello-status-column {
+        min-height: 76px;
+    }
+}

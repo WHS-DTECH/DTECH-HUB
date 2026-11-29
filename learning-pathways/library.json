@@ -309,5 +309,18 @@
     "href": "/learning-pathways/activity-number-system.html",
     "imageUrl": "/images/number-system-slide.png",
     "visual": { "icon": "A1" }
+  },
+  {
+    "id": "activity-trello-status",
+    "title": "TODO, DOING or DONE?",
+    "summary": "Practise choosing a Trello list for a task and moving a test card as its work changes.",
+    "yearLevel": "MiddleDTECH",
+    "area": "Project Management",
+    "status": "active",
+    "cardType": "activity",
+    "lesson": "lesson-project-management-trello",
+    "sequence": 1,
+    "href": "/learning-pathways/activity-trello-status.html",
+    "visual": { "icon": "TD" }
   }
 ]

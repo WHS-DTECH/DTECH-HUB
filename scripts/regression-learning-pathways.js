@@ -303,7 +303,7 @@ async function main() {
     const lessons = seed.filter((card) => card.cardType === "lesson");
     const activities = seed.filter((card) => card.cardType === "activity");
     const plusActivities = (cards) => normalizeCards([...cards, ...activities.filter((activity) =>
-        activity.id !== "activity-representing-images" && !cards.some((card) => card.id === activity.id))]);
+        !["activity-representing-images", "activity-trello-status"].includes(activity.id) && !cards.some((card) => card.id === activity.id))]);
     const plusLessons = (cards) => plusActivities([...cards, ...lessons.filter((lesson) => !cards.some((card) => card.id === lesson.id))]);
     const plusUnits = (cards) => plusLessons([...cards, ...units.filter((unit) => unit.id !== "project-management"
         && !cards.some((card) => card.id === unit.id))]);
@@ -459,9 +459,13 @@ async function main() {
         assert.ok(fs.existsSync(path.join(root, ...link[1].slice(1).split("/"))), "Trello lesson navigation links resolve");
     }
     assert.match(trelloLessonPage, /src="print-page\.js"/, "The existing print action is wired");
-    for (const part of ["Exercise-book notes", "Set up the Trello board", "Track one real task", "Checkpoint"]) {
+    for (const part of ["Exercise-book notes", "Part 2 &mdash; Trello Licence Kit",
+        "Part 3 &mdash; Activity: TODO, DOING or DONE?", "Classroom checkpoint"]) {
         assert.ok(trelloLessonPage.includes(part), `Trello lesson includes ${part}`);
     }
+    assert.match(trelloLessonPage, /href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/);
+    assert.match(trelloLessonPage, /href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/);
+    assert.match(trelloLessonPage, /Students open their own Trello board, add one real task, place it in the list that matches its current status, and explain what would make it <strong>DONE<\/strong>\./);
     for (const pathway of ["Kit Testers", "Own Project"]) assert.match(projectManagementPage, new RegExp(`<h3>${pathway}</h3>`));
     assert.match(projectManagementPage, /Trello Report using the SeniorDTECH format/);
     assert.match(projectManagementPage, /href="\/task-list\.html#task-list-trello-report-title"/);
@@ -584,7 +588,8 @@ async function main() {
         "lesson-encoding-binary", 1, "/learning-pathways/activity-encoding-binary.html"], ["activity-decoding-binary",
         "lesson-decoding-binary", 1, "/learning-pathways/activity-decoding-binary.html"], ["activity-representing-images",
         "lesson-representing-images", 1, "/learning-pathways/activity-representing-images.html"], ["activity-number-system",
-        "lesson-binary-piano", 1, "/learning-pathways/activity-number-system.html"]], "Lesson Activity cards for Lessons 1 and 2");
+        "lesson-binary-piano", 1, "/learning-pathways/activity-number-system.html"], ["activity-trello-status",
+        "lesson-project-management-trello", 1, "/learning-pathways/activity-trello-status.html"]], "Lesson Activity cards for Lessons 1 and 2");
     const theoryPage = fs.readFileSync(path.join(root, "learning-pathways/activity-number-system.html"), "utf8");
     assert.match(theoryPage, /Copy the slide &ldquo;Number System&rdquo; into your exercise books\./);
     const slideUrl = "https://docs.google.com/presentation/d/1YbZAtEsO5TbZqk-vYyTw_zDAOSt7wcaAHf3zyJxBK7k/edit?usp=sharing#slide=id.g3129e50f88d_0_25";
@@ -776,11 +781,12 @@ async function main() {
     let testVersion19 = false;
     let testVersion20 = false;
     let testVersion21 = false;
+    let testVersion22 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 21;
+            seedVersion = 22;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -938,6 +944,16 @@ async function main() {
                 "Version 21 only adds the MiddleDTECH Project Management unit");
             stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
             seedVersion = 21;
+        }
+        if (sql.includes("seed_version < 22") && seedVersion < 22 && testVersion22) {
+            assert.match(sql, /'project-management'[\s\S]*'unit'/,
+                "Version 22 only adds the activity when the Project Management unit exists");
+            const added = JSON.parse(params[0]);
+            assert.deepEqual(added.map((card) => card.id), ["activity-trello-status"]);
+            if (stored.some((card) => card.id === "project-management" && card.cardType === "unit")) {
+                stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
+            }
+            seedVersion = 22;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -1225,6 +1241,29 @@ async function main() {
         assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]),
             "Version 21 does not restore a later-deleted Project Management unit");
         testVersion21 = false;
+        testVersion22 = true;
+        const trelloStatusActivity = activities.find((card) => card.id === "activity-trello-status");
+        const projectManagementParent = units.find((card) => card.id === "project-management");
+        stored = [sample, projectManagementParent];
+        seedVersion = 21;
+        const trelloActivityPublished = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(trelloActivityPublished, normalizeCards([sample, projectManagementParent, trelloStatusActivity]),
+            "Version 22 adds the Trello status activity when Project Management exists");
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), trelloActivityPublished,
+            "Version 22 does not duplicate the Trello activity");
+        stored = [sample, projectManagementParent, { ...trelloStatusActivity, title: "Edited status activity" }];
+        seedVersion = 21;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[2].title,
+            "Edited status activity", "Version 22 preserves an existing activity card");
+        stored = [sample];
+        seedVersion = 21;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]),
+            "Version 22 does not add an orphan activity without the Project Management unit");
+        stored = [sample, projectManagementParent];
+        seedVersion = 22;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample, projectManagementParent]),
+            "Version 22 does not restore a later-deleted Trello activity");
+        testVersion22 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;

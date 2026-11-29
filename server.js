@@ -22,6 +22,7 @@ const { submissionSummary, inspectSubmissionPackage, createSubmissionZipResponse
 const { additionalSlideshowId, additionalSlideshowTemplateId, additionalSlideshowPdfTemplateId } = require("./submission-slideshows");
 const { trelloReportSources, resolveReportBoards, createTrelloReportPdf, createTrelloReportStore } = require("./trello-report");
 const { registerTypingKit, withTypingKitCard } = require("./practical-skills/typing-kit-store");
+const { withTrelloLicenceKitCard } = require("./practical-skills/trello-licence-kit-card");
 const { createTypingAttendanceClient } = require("./practical-skills/typing-attendance");
 const { withKitCertificateEmailLock } = require("./practical-skills/certificate-catchup");
 
@@ -6817,9 +6818,9 @@ async function readPracticalSkillsLibrarySeedFile() {
 
   const parsed = JSON.parse(raw);
   if (!Array.isArray(parsed)) throw new Error("Practical Skills library must contain a JSON array.");
-  return withTypingKitCard(parsed
+  return withTrelloLicenceKitCard(withTypingKitCard(parsed
     .map((item, index) => normalizePracticalSkillLibraryItem(item, index))
-    .filter(Boolean));
+    .filter(Boolean)));
 }
 
 async function ensurePracticalSkillsLibrarySchema() {
@@ -6841,9 +6842,9 @@ async function readPracticalSkillsLibraryFile() {
   const result = await pool.query(`SELECT cards FROM practical_skills_library_store WHERE id = 'default' LIMIT 1`);
   const stored = result.rows?.[0]?.cards;
   if (Array.isArray(stored)) {
-    return withTypingKitCard(stored
+    return withTrelloLicenceKitCard(withTypingKitCard(stored
       .map((item, index) => normalizePracticalSkillLibraryItem(item, index))
-      .filter(Boolean));
+      .filter(Boolean)));
   }
 
   const cards = await readPracticalSkillsLibrarySeedFile();

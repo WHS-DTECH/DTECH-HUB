@@ -1,0 +1,215 @@
+"use strict";
+
+(() => {
+    const LISTS = ["TODO", "DOING", "DONE"];
+    const practiceCards = [
+        {
+            id: "licence-kit-test",
+            text: "I\u2019ve chosen a Licence Kit activity to test. I\u2019ll start it next lesson.",
+            answer: "TODO",
+            correct: "Correct. The activity is planned, but the test has not started yet.",
+            retry: "The test starts next lesson, so the work is planned but has not started."
+        },
+        {
+            id: "testing-in-progress",
+            text: "I\u2019m testing the activity. I\u2019ve checked two steps and still have one to go.",
+            answer: "DOING",
+            correct: "Correct. Testing has started and one step is still to do.",
+            retry: "Some testing steps are complete, but there is still one step to do."
+        },
+        {
+            id: "testing-evidence",
+            text: "I tested every step and attached evidence that the activity worked.",
+            answer: "DONE",
+            correct: "Correct. Every step is tested and the evidence is attached.",
+            retry: "Check whether every test step and its evidence are finished."
+        }
+    ];
+    const challengeSteps = [
+        {
+            update: "You\u2019ve agreed on the route to test.",
+            answer: "TODO",
+            correct: "Correct. The route is agreed, but testing has not started, so keep it in TODO.",
+            retry: "The route is agreed, but no walk-through has started yet."
+        },
+        {
+            update: "A classmate has started the walk-through and got stuck at the first turn.",
+            answer: "DOING",
+            correct: "Correct. The walk-through has started, so move the test to DOING.",
+            retry: "The walk-through has started, so the test is in progress."
+        },
+        {
+            update: "Your classmate finished the route, but you still need to record where they got stuck.",
+            answer: "DOING",
+            correct: "Correct. The route was tested, but the result still needs recording, so keep it in DOING.",
+            retry: "The route is finished, but its result is not recorded yet."
+        },
+        {
+            update: "You recorded the result and added a screenshot. Adding a sign is a new task.",
+            answer: "DONE",
+            correct: "Correct. The test and its evidence are finished. The sign is a separate TODO task.",
+            retry: "The test has its recorded result and screenshot. Treat the sign as a separate task."
+        }
+    ];
+
+    function checkPracticePlacement(cardId, selected) {
+        const card = practiceCards.find((item) => item.id === cardId);
+        if (!card || !LISTS.includes(selected)) {
+            return { correct: false, feedback: "Choose TODO, DOING or DONE, then check your choice." };
+        }
+        return {
+            correct: selected === card.answer,
+            feedback: selected === card.answer ? card.correct : card.retry
+        };
+    }
+
+    function createChallengeState() {
+        return { stepIndex: 0, testList: "TODO", signList: "", finished: false };
+    }
+
+    function advanceChallenge(state, selected) {
+        const step = challengeSteps[state.stepIndex];
+        if (state.finished || !step || !LISTS.includes(selected)) {
+            return { state, correct: false, feedback: "Choose TODO, DOING or DONE, then check your choice." };
+        }
+        if (selected !== step.answer) {
+            return { state, correct: false, feedback: step.retry };
+        }
+
+        const nextIndex = state.stepIndex + 1;
+        if (nextIndex === challengeSteps.length) {
+            return {
+                state: { stepIndex: nextIndex, testList: "DONE", signList: "TODO", finished: true },
+                correct: true,
+                feedback: step.correct
+            };
+        }
+        return {
+            state: { stepIndex: nextIndex, testList: selected, signList: "", finished: false },
+            correct: true,
+            feedback: step.correct
+        };
+    }
+
+    if (typeof window !== "undefined") window.TrelloStatusActivity = { practiceCards, challengeSteps, checkPracticePlacement, createChallengeState, advanceChallenge };
+    const root = typeof document !== "undefined" ? document.querySelector(".trello-status-activity") : null;
+    if (!root) return;
+
+    const $ = (selector) => root.querySelector(selector);
+    const practiceHost = $("#trello-status-practice-cards");
+    const challengeCount = $("#trello-status-update-count");
+    const challengeUpdate = $("#trello-status-update");
+    const currentBoard = $("#trello-status-current-board");
+    const challengeChoice = $("#trello-status-challenge-choice");
+    const challengeCheck = $("#trello-status-challenge-check");
+    const challengeFeedback = $("#trello-status-challenge-feedback");
+    const challengeFinished = $("#trello-status-challenge-finished");
+    const finalBoard = $("#trello-status-final-board");
+    let challengeState = createChallengeState();
+
+    function element(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function createChoices(name, prompt, selected = "") {
+        const fieldset = element("fieldset", "trello-status-choice-group");
+        const legend = element("legend", "", prompt);
+        const options = element("div", "trello-status-options");
+        fieldset.append(legend, options);
+        LISTS.forEach((list) => {
+            const label = element("label", "trello-status-option");
+            const input = element("input");
+            input.type = "radio";
+            input.name = name;
+            input.value = list;
+            input.checked = list === selected;
+            const text = element("span", "trello-status-option-label", list);
+            label.append(input, text);
+            options.append(label);
+        });
+        return fieldset;
+    }
+
+    function renderBoard(host, cards) {
+        host.replaceChildren();
+        host.className = "trello-status-current-board";
+        host.setAttribute("role", "group");
+        host.setAttribute("aria-label", "Practice board");
+        LISTS.forEach((list) => {
+            const column = element("section", "trello-status-column");
+            column.setAttribute("aria-label", `${list} list`);
+            column.append(element("h3", "", list));
+            const items = cards.filter((card) => card.list === list);
+            items.forEach((card) => {
+                const task = element("div", "trello-status-board-card", card.text);
+                column.append(task);
+            });
+            if (!items.length) column.append(element("p", "trello-status-empty", "No cards"));
+            host.append(column);
+        });
+    }
+
+    function renderPracticeCard(card) {
+        const article = element("article", "trello-status-practice-card");
+        article.append(element("p", "trello-status-card-text", card.text));
+        const choice = createChoices(`placement-${card.id}`, "Choose the current list for this card.");
+        const feedback = element("p", "trello-status-feedback");
+        feedback.setAttribute("role", "status");
+        feedback.setAttribute("aria-live", "polite");
+        const check = element("button", "button button-primary trello-status-check-button", "Check placement");
+        check.type = "button";
+        check.addEventListener("click", () => {
+            const selected = choice.querySelector("input:checked")?.value || "";
+            const result = checkPracticePlacement(card.id, selected);
+            feedback.textContent = result.feedback;
+            feedback.dataset.tone = result.correct ? "good" : "hint";
+            if (result.correct) {
+                choice.disabled = true;
+                check.disabled = true;
+                article.dataset.completed = "true";
+            }
+        });
+        article.append(choice, check, feedback);
+        return article;
+    }
+
+    function renderChallenge() {
+        if (challengeState.finished) {
+            challengeCount.textContent = "All four updates complete.";
+            challengeUpdate.textContent = "The test card and the new sign task now have separate statuses.";
+            currentBoard.replaceChildren();
+            challengeChoice.hidden = true;
+            challengeCheck.hidden = true;
+            challengeFinished.hidden = false;
+            renderBoard(finalBoard, [
+                { text: "Add a sign", list: challengeState.signList },
+                { text: "Test whether a new student can find the school office", list: challengeState.testList }
+            ]);
+            return;
+        }
+
+        const step = challengeSteps[challengeState.stepIndex];
+        challengeCount.textContent = `Update ${challengeState.stepIndex + 1} of ${challengeSteps.length}`;
+        challengeUpdate.textContent = step.update;
+        renderBoard(currentBoard, [
+            { text: "Test whether a new student can find the school office", list: challengeState.testList }
+        ]);
+        challengeChoice.replaceChildren(createChoices("challenge-placement", "Choose where the test card belongs now."));
+    }
+
+    practiceCards.forEach((card) => practiceHost.append(renderPracticeCard(card)));
+    renderChallenge();
+    challengeCheck.addEventListener("click", () => {
+        const selected = challengeChoice.querySelector("input:checked")?.value || "";
+        const result = advanceChallenge(challengeState, selected);
+        challengeFeedback.textContent = result.feedback;
+        challengeFeedback.dataset.tone = result.correct ? "good" : "hint";
+        if (result.correct) {
+            challengeState = result.state;
+            renderChallenge();
+        }
+    });
+})();

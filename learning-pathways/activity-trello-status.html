@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Activity: TODO, DOING or DONE? | Project Management | DTECH-HUB</title>
+    <meta name="description" content="Practise placing project tasks in TODO, DOING or DONE, then move one Trello card as its work changes.">
+    <meta name="hub-google-client-id" content="239433605438-ur2omagmkluhhn7i319g0i82l4l5l1j8.apps.googleusercontent.com">
+    <meta name="hub-google-allowed-domain" content="westlandhigh.school.nz">
+    <link rel="icon" href="../images/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../styles.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="page-shell">
+        <header class="hero practical-skills-hero activity-hero">
+            <nav class="topbar" aria-label="Primary"><a class="brand" href="/index.html">Computer Lab</a></nav>
+            <div class="hero-panel practical-skills-panel">
+                <div class="hero-copy">
+                    <p class="eyebrow">PROJECT MANAGEMENT | LESSON 1 | ACTIVITY</p>
+                    <h1>TODO, DOING or DONE?</h1>
+                    <p class="hero-text">Practise how a task moves through a project before updating your own Trello board.</p>
+                </div>
+                <aside class="hero-stats" aria-label="Page actions">
+                    <div class="stat-card">
+                        <span class="stat-label">Project Management</span>
+                        <a class="button button-secondary" href="/learning-pathways/?type=activity#card-activity-trello-status">Back to Activities</a>
+                        <a class="button button-secondary" href="/learning-pathways/lesson-project-management-trello.html">Lesson 1: Trello</a>
+                    </div>
+                </aside>
+            </div>
+        </header>
+
+        <main class="home-grid single-column curriculum-strand-page activity-page trello-status-activity">
+            <section class="panel-section activity-mission" aria-labelledby="trello-status-mission">
+                <p class="section-kicker">Project Management &bull; Lesson 1 &bull; Interactive Activity</p>
+                <h2 id="trello-status-mission">Your Mission</h2>
+                <p>Choose the right list for each task. Then follow one test card as the work changes, and decide when it is done.</p>
+            </section>
+
+            <section class="panel-section" aria-labelledby="trello-status-how">
+                <h2 id="trello-status-how">You Will Need</h2>
+                <ul class="activity-needs">
+                    <li>A Chromebook</li>
+                    <li>Your Trello Licence Kit when you set up your own board</li>
+                </ul>
+                <p><strong>TODO</strong> is planned work that has not started. <strong>DOING</strong> is work in progress. <strong>DONE</strong> means the task and its evidence are complete.</p>
+            </section>
+
+            <section class="panel-section trello-status-part" aria-labelledby="trello-status-practice">
+                <p class="encoding-part-label">Part A</p>
+                <h2 id="trello-status-practice">Choose a list for each card</h2>
+                <p>For each card, select the list that matches its current status, then choose <strong>Check placement</strong>. You can select a list by clicking it or using the keyboard.</p>
+                <div id="trello-status-practice-cards" class="trello-status-practice-cards"></div>
+            </section>
+
+            <section class="panel-section trello-status-part" aria-labelledby="trello-status-challenge">
+                <p class="encoding-part-label">Part B</p>
+                <h2 id="trello-status-challenge">Move the card as work changes</h2>
+                <p>Follow the same card through each update. Choose where it belongs now. A new task can be created even when the test card is finished.</p>
+                <p id="trello-status-update-count" class="trello-status-update-count" aria-live="polite"></p>
+                <p id="trello-status-update" class="trello-status-update"></p>
+                <div id="trello-status-current-board" class="trello-status-current-board"></div>
+                <div id="trello-status-challenge-choice"></div>
+                <button type="button" class="button button-primary trello-status-check-button" id="trello-status-challenge-check">Check choice</button>
+                <p id="trello-status-challenge-feedback" class="trello-status-feedback" role="status" aria-live="polite"></p>
+                <div id="trello-status-challenge-finished" class="trello-status-finished" hidden>
+                    <h3>Challenge complete</h3>
+                    <p>The test card is <strong>DONE</strong> because the test and its evidence are recorded. The sign is a separate task, so it belongs in <strong>TODO</strong>.</p>
+                    <div id="trello-status-final-board" class="trello-status-current-board"></div>
+                </div>
+            </section>
+
+            <section class="panel-section activity-finished" aria-labelledby="trello-status-finished">
+                <h2 id="trello-status-finished">Finished?</h2>
+                <p>When you can explain why a task belongs in TODO, DOING or DONE, use the classroom checkpoint on your own Trello board.</p>
+            </section>
+            <noscript><p class="panel-section">This activity needs JavaScript turned on.</p></noscript>
+        </main>
+        <footer id="global-footer" class="global-hub-footer">
+            <a class="button button-primary global-suggest-button" href="/suggest-activity.html">Suggest a Project or Activity</a>
+            <p class="global-footer-copy">&copy; 2026 Westland High School - Computer Lab &amp; DTECH HUB</p>
+        </footer>
+    </div>
+    <script src="../script.js"></script>
+    <script src="activity-trello-status.js"></script>
+</body>
+</html>

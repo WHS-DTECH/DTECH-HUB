@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { withTypingKitCard } = require("../practical-skills/typing-kit-store");
+const { withTrelloLicenceKitCard } = require("../practical-skills/trello-licence-kit-card");
 
 const root = path.join(__dirname, "..");
 const serverSource = fs.readFileSync(path.join(root, "server.js"), "utf8");
@@ -31,7 +32,9 @@ const libraryRouteContext = vm.createContext({
     kitPublication: { catalog: async () => [{ id: "kit-login", live: true }] },
     readPracticalSkillsLibraryFile: async () => [
         { id: "kit-login", title: "Login Kit", visual: { icon: "🔐", palette: "old kit palette" } },
-        { id: "teacher-card", title: "Teacher Card", visual: { icon: "T", palette: "teacher palette" } }
+        { id: "teacher-card", title: "Teacher Card", visual: { icon: "T", palette: "teacher palette" } },
+        { id: "trello-licence-kit", title: "Trello Licence Kit", href: "/practical-skills/trello-licence-kit.html",
+            cardLabel: "LICENCE KIT", visual: { icon: "TR", palette: "guide palette" } }
     ],
     getPracticalSkillsKitDefinition: (id) => id === "kit-login",
     buildPracticalSkillsActivityLibraryCards: async (card) => card.id === "kit-login"
@@ -63,8 +66,12 @@ async function main() {
     assert.match(libraryResponse.body[0].visual.palette, /#173858/, "Licence Kits use the distinct blue-teal palette");
     assert.equal(libraryResponse.body[1].cardLabel, undefined, "Independent library cards retain their existing presentation");
     assert.equal(libraryResponse.body[1].visual.palette, "teacher palette");
-    assert.equal(libraryResponse.body[2].cardLabel, "PRACTICAL SKILL", "Kit activities keep the Practical Skill label");
-    assert.equal(libraryResponse.body[2].visual.palette, "activity palette");
+    const trelloCard = libraryResponse.body.find((card) => card.id === "trello-licence-kit");
+    assert.equal(trelloCard.cardLabel, "LICENCE KIT", "The standalone Trello guide is shown as a Licence Kit");
+    assert.equal(trelloCard.href, "/practical-skills/trello-licence-kit.html");
+    const loginActivity = libraryResponse.body.find((card) => card.id === "activity-kit-login-0");
+    assert.equal(loginActivity.cardLabel, "PRACTICAL SKILL", "Kit activities keep the Practical Skill label");
+    assert.equal(loginActivity.visual.palette, "activity palette");
 
     const saved = {
         identity: { name: "Search Kit", yearLevel: "Junior DTECH", skillArea: "Search Skills", status: "active" },
@@ -128,6 +135,13 @@ async function main() {
     assert.equal(searchCard.yearLevel, "Junior DTECH");
     const minecraftSeed = library.find((card) => card.id === "kit-minecraft");
     assert.ok(minecraftSeed, "Minecraft Builder Kit is in the starter library seed");
+    const trelloSeed = library.find((card) => card.id === "trello-licence-kit");
+    assert.equal(trelloSeed.href, "/practical-skills/trello-licence-kit.html", "Trello guide is in the Licence Library seed");
+    const editedTrello = withTrelloLicenceKitCard([{ ...trelloSeed, title: "Edited", href: "/old-page", summary: "Keep this summary" }])[0];
+    assert.equal(editedTrello.title, "Trello Licence Kit");
+    assert.equal(editedTrello.href, "/practical-skills/trello-licence-kit.html");
+    assert.equal(editedTrello.cardLabel, "LICENCE KIT");
+    assert.equal(editedTrello.summary, "Keep this summary", "Guide migration keeps a customised summary");
 
     const storeStart = serverSource.indexOf("async function readPracticalSkillsLibrarySeedFile() {");
     const storeEnd = serverSource.indexOf("\nasync function syncPracticalSkillsKitLibraryCard(", storeStart);
@@ -139,6 +153,7 @@ async function main() {
     const seedCards = [{ id: "kit-login", title: "Login Kit" }];
     const storeContext = vm.createContext({
         withTypingKitCard,
+        withTrelloLicenceKitCard,
         hasDatabase: true,
         PRACTICAL_SKILLS_LIBRARY_FILE: "library.json",
         fs: { promises: {
@@ -162,16 +177,19 @@ async function main() {
     });
     vm.runInContext(serverSource.slice(storeStart, storeEnd) + serverSource.slice(buildStart, buildEnd), storeContext);
     const firstRead = await storeContext.readPracticalSkillsLibraryFile();
-    assert.deepEqual(firstRead.map((card) => card.id), ["kit-login", "kit-typing", "kit-minecraft"], "First read seeds the Typing Kit and restores missing saved kits");
+    assert.deepEqual(firstRead.map((card) => card.id), ["kit-login", "kit-typing", "trello-licence-kit", "kit-minecraft"],
+        "First read seeds fixed guide cards and restores missing saved kits");
     assert.equal(firstRead.find((card) => card.id === "kit-minecraft").area, "Application Kits");
-    assert.deepEqual(dbCards.map((card) => card.id), ["kit-login", "kit-typing", "kit-minecraft"], "Seeded library is persisted in the database");
+    assert.deepEqual(dbCards.map((card) => card.id), ["kit-login", "kit-typing", "trello-licence-kit", "kit-minecraft"],
+        "Seeded library is persisted in the database");
     dbCards = [{ id: "kit-login", title: "Login Kit" }];
     const laterRead = await storeContext.readPracticalSkillsLibraryFile();
-    assert.deepEqual(laterRead.map((card) => card.id), ["kit-login", "kit-typing"], "Existing libraries receive the specialised Typing Kit; removed ordinary cards stay removed");
+    assert.deepEqual(laterRead.map((card) => card.id), ["kit-login", "kit-typing", "trello-licence-kit"],
+        "Existing libraries receive the guide cards; removed ordinary cards stay removed");
     await storeContext.writePracticalSkillsLibraryFile([{ id: "kit-login", title: "Login Kit" }, { id: "kit-minecraft", title: "Minecraft Builder Kit" }]);
     assert.equal(dbCards.length, 2, "Saving the library writes to the database");
 
-    const staticIndex = serverSource.indexOf("app.use(express.static(__dirname));");
+    const staticIndex = serverSource.indexOf("app.use(express.static(__dirname, { dotfiles: \"ignore\" }));");
     const libraryRouteIndex = serverSource.indexOf('app.get("/practical-skills/library.json"');
     assert.ok(libraryRouteIndex >= 0 && libraryRouteIndex < staticIndex, "library.json is served from the persistent store before static files");
 

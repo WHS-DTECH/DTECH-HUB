@@ -54,5 +54,20 @@
       "icon": "🧱",
       "palette": "linear-gradient(135deg, #2f8f61 0%, #3ca873 54%, #65c494 100%)"
     }
+  },
+  {
+    "id": "trello-licence-kit",
+    "title": "Trello Licence Kit",
+    "summary": "Set up a private Trello board with TODO, DOING and DONE lists, ready for a new school year.",
+    "yearLevel": "MiddleDTECH",
+    "area": "Project Management",
+    "status": "active",
+    "href": "/practical-skills/trello-licence-kit.html",
+    "imageUrl": "",
+    "cardLabel": "LICENCE KIT",
+    "visual": {
+      "icon": "TR",
+      "palette": "linear-gradient(135deg, #173858 0%, #246b78 54%, #4fa38d 100%)"
+    }
   }
 ]

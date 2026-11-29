@@ -1,0 +1,245 @@
+.trello-licence-guide {
+    --worksheet-theme-color: #173858;
+    --worksheet-accent-color: #68b7df;
+}
+
+.trello-licence-guide .worksheet-banner {
+    align-items: flex-start;
+    background: linear-gradient(120deg, #173858 0%, #246b78 100%);
+}
+
+.trello-licence-guide .worksheet-banner-icon {
+    color: #173858;
+    background: #d7effa;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.trello-returning-link {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #e4f2fb;
+    color: #173858;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.trello-returning-link:hover,
+.trello-returning-link:focus-visible {
+    background: #cce8f7;
+    text-decoration: underline;
+}
+
+.trello-guide-steps {
+    margin-top: 18px;
+}
+
+.trello-guide-steps .worksheet-question {
+    align-items: flex-start;
+    border-color: #c9dce9;
+    box-shadow: 0 3px 0 #dce8f0;
+}
+
+.trello-guide-steps .worksheet-question-number {
+    flex-basis: 38px;
+    width: 38px;
+    height: 38px;
+    background: #173858;
+    color: #fff;
+}
+
+.trello-guide-steps h2 {
+    margin: 0 0 8px;
+    color: #173858;
+    font-family: 'Baloo 2', cursive;
+    font-size: 1.35rem;
+}
+
+.trello-guide-steps p {
+    line-height: 1.65;
+}
+
+.trello-guide-screen {
+    margin: 16px 0;
+    padding: 12px;
+    border: 1px solid #c9dce9;
+    border-radius: 14px;
+    background: #f1f7fb;
+}
+
+.trello-guide-window {
+    overflow: hidden;
+    border: 1px solid #cad6df;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(23, 56, 88, 0.1);
+}
+
+.trello-guide-window-title {
+    display: block;
+    padding: 8px 12px;
+    background: #eaf0f5;
+    color: #41586c;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+.trello-guide-screen-content {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 20px 12px;
+}
+
+.trello-guide-google-option,
+.trello-guide-school-account {
+    display: block;
+    width: min(100%, 300px);
+    padding: 10px 14px;
+    border: 1px solid #d5dce2;
+    border-radius: 8px;
+    background: #fff;
+    color: #263746;
+    text-align: center;
+    font-weight: 700;
+}
+
+.trello-guide-school-account {
+    border-color: #a9cadc;
+    background: #f3f9fc;
+}
+
+.trello-guide-create-menu {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border-bottom: 1px solid #e4e9ed;
+}
+
+.trello-guide-create-menu span,
+.trello-guide-create-menu b {
+    padding: 8px 12px;
+    border-radius: 7px;
+    background: #e8f1f6;
+}
+
+.trello-guide-create-menu b {
+    background: #d8f0e2;
+    color: #185b36;
+}
+
+.trello-guide-board-settings {
+    display: grid;
+    grid-template-columns: minmax(100px, 0.7fr) minmax(0, 1fr);
+    gap: 8px 14px;
+    max-width: 560px;
+    padding: 14px;
+    font-size: 0.9rem;
+}
+
+.trello-guide-board-settings span {
+    color: #526576;
+}
+
+.trello-guide-board-settings strong {
+    overflow-wrap: anywhere;
+}
+
+.trello-guide-board-settings .trello-guide-private {
+    color: #185b36;
+}
+
+.trello-guide-board {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.trello-guide-board > div {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-height: 82px;
+    padding: 12px;
+    border: 1px solid #c9dce9;
+    border-radius: 9px;
+    background: #fff;
+}
+
+.trello-guide-board > div strong {
+    color: #173858;
+}
+
+.trello-guide-board > div span {
+    color: #526576;
+    font-size: 0.84rem;
+}
+
+.trello-guide-screen figcaption {
+    margin-top: 9px;
+    color: #42586a;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+.trello-guide-help {
+    padding: 12px 14px;
+    border-left: 4px solid #68b7df;
+    background: #f1f7fb;
+}
+
+.trello-guide-help a {
+    color: #173858;
+    font-weight: 800;
+}
+
+.trello-guide-check {
+    margin-top: 14px;
+    padding: 14px 18px;
+    border-left: 5px solid #2f8f61;
+    border-radius: 8px;
+    background: #edf8f0;
+}
+
+.trello-guide-check ul {
+    margin-bottom: 0;
+    padding-left: 1.3rem;
+}
+
+@media (max-width: 600px) {
+    .trello-guide-board {
+        grid-template-columns: 1fr;
+    }
+
+    .trello-guide-create-menu {
+        flex-wrap: wrap;
+    }
+
+    .trello-guide-steps .worksheet-question {
+        gap: 10px;
+        padding: 14px 12px;
+    }
+}
+
+@media print {
+    .trello-licence-guide .kit-worksheet-topbar {
+        display: none;
+    }
+
+    .trello-licence-guide .worksheet-shell {
+        max-width: none;
+        padding: 0;
+    }
+
+    .trello-guide-screen,
+    .trello-guide-check {
+        break-inside: avoid;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+}
