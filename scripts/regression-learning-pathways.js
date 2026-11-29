@@ -495,6 +495,16 @@ async function main() {
     assert.ok(backupsLessonPage.indexOf('id="part-one"') < backupsLessonPage.indexOf('id="part-two"')
         && backupsLessonPage.indexOf('id="part-two"') < backupsLessonPage.indexOf('id="part-three"'),
         "The lesson sequence follows the navigation order");
+    const kitTest = backupsLessonPage.split('<h2 id="part-two">')[1].split('<h2 id="part-three">')[0];
+    assert.match(kitTest, /Part 2 &mdash; Test the Files &amp; Folders Kit/);
+    assert.match(kitTest, /Rattlesnakes[\s\S]*?The Dream Survey Makeover[\s\S]*?first four activities[\s\S]*?priority/);
+    assert.match(kitTest, /skim all five activities[\s\S]*?classmates are covering/);
+    assert.match(kitTest, /href="\/practical-skills\/kit-worksheet\.html\?kit=kit-files-folders-kit-word-processing"/);
+    assert.match(kitTest, /href="\/practical-skills\/kit-worksheet\.html\?kit=kit-files-folders-kit-word-processing&amp;activity=4"/);
+    assert.match(kitTest, /what you expect to happen[\s\S]*?record where you got stuck before asking for help/);
+    assert.match(kitTest, /activity and step[\s\S]*?expected result[\s\S]*?actual result[\s\S]*?Pass[\s\S]*?Issue[\s\S]*?Blocked[\s\S]*?labelled[\s\S]*?Share[\s\S]*?what would help the next learner/);
+    assert.match(kitTest, /Class checkpoint:[\s\S]*?Which activities did we cover\?[\s\S]*?Dream Survey[\s\S]*?Rattlesnakes/);
+    assert.match(backupsLessonPage, /<h2 id="part-three">Part 3 &mdash; Back up and reopen a working file/);
     assert.match(backupsLessonPage, /Google Drive[\s\S]*?OneDrive[\s\S]*?Open each saved copy/);
     assert.match(backupsLessonPage, /Do not change sharing to &ldquo;anyone with the link\.&rdquo;/);
     const teacherKey = backupsLessonPage.match(/<details class="project-management-teacher-note">([\s\S]*?)<\/details>/)?.[1];
