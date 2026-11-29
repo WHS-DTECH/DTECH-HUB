@@ -130,6 +130,10 @@ Version 18 adds the separate Decoding Binary digital activity when its unit and
 lesson exist. Students check eight cards to reveal a three-word sentence; their
 answers save automatically and completion appears in the Task List. The digital
 sentence uses different bytes from the worksheet.
+Version 19 links a still-blank Representing Images lesson to
+`lesson-representing-images.html` without replacing custom links or restoring
+deleted cards. Lesson 4 has the pixel demonstration and Kid Fax worksheet;
+the online practical remains a placeholder.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 

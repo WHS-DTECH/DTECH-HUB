@@ -366,7 +366,7 @@ async function main() {
     }
     assert.equal((unitPlan.match(/<li class="unit-step">/g) || []).length, 10, "All ten learning sequence activities are listed");
     assert.doesNotMatch(unitPlan, /unit-step-resources|Resources:/, "Sequence cards no longer list resources");
-    assert.equal((unitPlan.match(/unit-status planned/g) || []).length, 3, "Representing Images, ASCII and Unicode are labelled as planned");
+    assert.equal((unitPlan.match(/unit-status planned/g) || []).length, 2, "ASCII and Unicode remain labelled as planned");
     assert.doesNotMatch(unitPlan, /unit-status existing/, "Sequence cards do not show Existing badges");
     assert.match(unitPlan, /class="hero practical-skills-hero unit-plan-hero"/);
     assert.match(unitPlan, /href="\/learning-pathways\/digital-systems\.html"/);
@@ -385,7 +385,7 @@ async function main() {
     const coreSequence = unitPlan.match(/<ol class="unit-sequence unit-sequence-core">([\s\S]*?)<\/ol>/)[1];
     const optionalSequence = unitPlan.match(/<h3>Optional extensions<\/h3>\s*<ol class="unit-sequence unit-sequence-optional" start="5">([\s\S]*?)<\/ol>/)[1];
     for (const [sequence, priority, expectedStatuses] of [
-        [coreSequence, "core", [false, false, false, true]],
+        [coreSequence, "core", [false, false, false, false]],
         [optionalSequence, "optional", [false, false, true, true, false, false]]
     ]) {
         const cards = [...sequence.matchAll(/<li class="unit-step">([\s\S]*?)<\/li>/g)].map((match) => match[1]);
@@ -398,8 +398,9 @@ async function main() {
     assert.doesNotMatch(unitPlan, /Lesson card<|Lesson plan</, "Unit Plan uses 'Lesson' terminology");
     assert.deepEqual(lessons.filter((card) => card.href).map((card) => [card.id, card.href]),
         [["lesson-binary-piano", "/learning-pathways/lesson-binary-piano.html"], ["lesson-encoding-binary", "/learning-pathways/lesson-encoding-binary.html"],
-            ["lesson-decoding-binary", "/learning-pathways/lesson-decoding-binary.html"]],
-        "Lessons 1, 2 and 3 have Lesson pages");
+            ["lesson-decoding-binary", "/learning-pathways/lesson-decoding-binary.html"],
+            ["lesson-representing-images", "/learning-pathways/lesson-representing-images.html"]],
+        "Lessons 1 to 4 have Lesson pages");
     assert.match(unitPlan, /href="\/learning-pathways\/lesson-binary-piano\.html">Lesson</, "Unit Plan step 1 opens the Lesson page");
     assert.match(unitPlan, /href="\/learning-pathways\/lesson-encoding-binary\.html">Lesson</, "Unit Plan step 2 opens the Lesson page");
     for (const [lessonFile, lessonNumber] of [["lesson-binary-piano", 1], ["lesson-encoding-binary", 2]]) {
@@ -454,6 +455,17 @@ async function main() {
     assert.match(decodingPage, /href="\/learning-pathways\/\?type=lesson#card-lesson-decoding-binary">Back to Lessons/);
     assert.match(decodingPage, /data-print-page>Print \/ Save as PDF/);
     assert.match(decodingPage, /15&ndash;25 min<\/span><div><h3>Decode the worksheet<\/h3>[\s\S]*?whole Bytes Worksheet<\/strong>[\s\S]*?decimal total for each row[\s\S]*?help individual students at the board[\s\S]*?continue with the next row\./);
+    const imagesPage = fs.readFileSync(path.join(root, "learning-pathways/lesson-representing-images.html"), "utf8");
+    assert.match(imagesPage, /Explain how pixel data represents an image and use a code to recreate a black-and-white picture/);
+    assert.match(imagesPage, /0 = white[\s\S]*1 = black[\s\S]*1, 3, 1[\s\S]*one white square, three black squares, then one white square/);
+    assert.match(imagesPage, /first row of Puzzle 1[\s\S]*alternating white and black[\s\S]*zero white squares[\s\S]*left over at the end of a row stay white/);
+    assert.match(imagesPage, /three pictures in order[\s\S]*next group of squares should start[\s\S]*answer key/);
+    assert.match(imagesPage, /Part 3[\s\S]*Online practical <span class="unit-status planned">Planned<\/span>[\s\S]*Placeholder/);
+    assert.match(imagesPage, /data-print-page>Print \/ Save as PDF/);
+    for (const id of ["1SVxkSnzAJifpk7yeSGVKx2uaJIqQmQuQ", "1F9qVrAoyGE97jJ0nMJNh9cc7W4f7HUoZ",
+        "1WZX_fBvMSPvpDpvOT0WnhzR9eWwOFtAH", "1VfmxIXcS0zDuIWmbeuOmo5TIUWSoGDZY"]) {
+        assert.ok(imagesPage.includes(`https://drive.google.com/file/d/${id}/view?usp=drivesdk`), "Lesson 4 links the supplied resource");
+    }
     for (const [id, label] of [
         ["1aK-68ZEd-Z_19HUUOYF3Q-qaB8RVs0kK", "Binary Piano template"],
         ["17NuMtajjN37nE-WtxJ6CkKpSyOM0XCP_", "Binary Code Messages (BinaryMsg.pdf)"],
@@ -662,11 +674,12 @@ async function main() {
     let testVersion16 = false;
     let testVersion17 = false;
     let testVersion18 = false;
+    let testVersion19 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 18;
+            seedVersion = 19;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -800,6 +813,13 @@ async function main() {
                 stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
             }
             seedVersion = 18;
+        }
+        if (sql.includes("seed_version < 19") && seedVersion < 19 && testVersion19) {
+            assert.match(sql, /COALESCE\(existing\.card ->> 'href', ''\) = ''/);
+            assert.match(sql, /ORDER BY existing\.position/);
+            stored = stored.map((card) => card.id === "lesson-representing-images" && !card.href
+                ? { ...card, href: "/learning-pathways/lesson-representing-images.html" } : card);
+            seedVersion = 19;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -1028,6 +1048,23 @@ async function main() {
             assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([parent]));
         }
         testVersion18 = false;
+        testVersion19 = true;
+        const blankImages = { ...lessons[3], href: "", title: "Edited images" };
+        stored = [sample, blankImages];
+        seedVersion = 18;
+        const imagesMigrated = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(imagesMigrated, normalizeCards([sample, { ...blankImages, href: "/learning-pathways/lesson-representing-images.html" }]));
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), imagesMigrated);
+        stored = [{ ...blankImages, href: "/custom-images.html" }];
+        seedVersion = 18;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[0].href, "/custom-images.html");
+        stored = [sample];
+        seedVersion = 18;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]));
+        stored = [blankImages];
+        seedVersion = 19;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[0].href, "");
+        testVersion19 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;
