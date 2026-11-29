@@ -28,6 +28,11 @@ assert.match(activityPage, /using the keyboard/);
 assert.match(activityPage, /role="status" aria-live="polite"/);
 assert.match(lessonPage, /href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/);
 assert.match(lessonPage, /href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/);
+const lessonSteps = [...lessonPage.matchAll(/<li class="lesson-phase">([\s\S]*?)<\/li>/g)].map((match) => match[1]);
+assert.match(lessonSteps[1], /class="lesson-activity-pill" href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/,
+    "The Licence Kit button appears in the lesson's second step");
+assert.match(lessonSteps[2], /class="lesson-activity-pill" href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/,
+    "The practice activity button appears in the lesson's third step");
 assert.match(lessonPage, /Display the Trello section of the Project Management slideshow\.[\s\S]*?Students copy the <strong>blue text<\/strong> into their exercise books\.[\s\S]*?Demonstrate how a task card moves through <strong>TODO<\/strong> &rarr; <strong>DOING<\/strong> &rarr; <strong>DONE<\/strong>\./,
     "Part 1 exercise-book notes remain unchanged");
 assert.match(lessonPage, /href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/);
