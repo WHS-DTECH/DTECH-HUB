@@ -56,18 +56,21 @@ assert.deepEqual(Array.from(activity.checklistStatuses), ["Pass", "Issue", "Bloc
 assert.deepEqual(Array.from(activity.kitChecklist, (item) => item.title), [
     "Find and open the kit",
     "Sign up or sign in with Google",
-    "Create or check this year\u2019s board",
+    "Create this year\u2019s board",
+    "Check the board name and privacy",
     "Set up the three lists",
     "Find the board again",
     "Follow the guide independently"
 ]);
 const summary = activity.buildTestSummary([
     { id: "find-open-kit", status: "Issue", note: "The button was hard to find.", expected: "A clear library link.", happened: "I searched several pages.", help: "Add a library label." },
-    { id: "board-setup", status: "Not tested", note: "I used my existing board and checked privacy." }
+    { id: "create-board", status: "Not tested", note: "I already had a board." },
+    { id: "check-board-name-privacy", status: "Pass", note: "I checked the name and private setting." }
 ], "DOING");
 assert.match(summary, /Card: Test the Trello Licence Kit\nCurrent list: DOING/);
 assert.match(summary, /Find and open the kit \u2014 Issue\nNote: The button was hard to find\.\nExpected: A clear library link\.\nHappened: I searched several pages\.\nWhat would help: Add a library label\./);
-assert.match(summary, /Create or check this year\u2019s board \u2014 Not tested\nNote: I used my existing board and checked privacy\./);
+assert.match(summary, /Create this year\u2019s board \u2014 Not tested\nNote: I already had a board\./);
+assert.match(summary, /Check the board name and privacy \u2014 Pass\nNote: I checked the name and private setting\./);
 assert.match(activityScript, /details\.hidden = !needsDetails/);
 assert.match(activityScript, /kitForm\.reportValidity\(\)/);
 assert.equal(activity.checkPracticePlacement("licence-kit-test", "DOING").correct, false);

@@ -64,9 +64,14 @@
             prompt: "Was it clear which option and account to use? Test the route that applies to you."
         },
         {
-            id: "board-setup",
-            title: "Create or check this year\u2019s board",
-            prompt: "Could you find the setup steps, name the board and check that it was private? If you used an existing board, mark board creation Not tested and record which settings you verified."
+            id: "create-board",
+            title: "Create this year\u2019s board",
+            prompt: "Could you find the setup steps and create this year\u2019s board? If you used an existing board, mark this check Not tested."
+        },
+        {
+            id: "check-board-name-privacy",
+            title: "Check the board name and privacy",
+            prompt: "Could you reopen the board, check that its name is correct and confirm it is private? If you used an existing board, record which settings you verified."
         },
         {
             id: "three-lists",
