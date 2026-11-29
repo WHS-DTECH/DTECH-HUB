@@ -369,8 +369,9 @@ async function main() {
         "Lesson pills open the Lesson page, or the Lesson card until a page exists");
     assert.doesNotMatch(unitPlan, /Lesson card<|Lesson plan</, "Unit Plan uses 'Lesson' terminology");
     assert.deepEqual(lessons.filter((card) => card.href).map((card) => [card.id, card.href]),
-        [["lesson-binary-piano", "/learning-pathways/lesson-binary-piano.html"], ["lesson-encoding-binary", "/learning-pathways/lesson-encoding-binary.html"]],
-        "Lessons 1 and 2 have Lesson pages so far");
+        [["lesson-binary-piano", "/learning-pathways/lesson-binary-piano.html"], ["lesson-encoding-binary", "/learning-pathways/lesson-encoding-binary.html"],
+            ["lesson-decoding-binary", "/learning-pathways/lesson-decoding-binary.html"]],
+        "Lessons 1, 2 and 3 have Lesson pages");
     assert.match(unitPlan, /href="\/learning-pathways\/lesson-binary-piano\.html">Lesson</, "Unit Plan step 1 opens the Lesson page");
     assert.match(unitPlan, /href="\/learning-pathways\/lesson-encoding-binary\.html">Lesson</, "Unit Plan step 2 opens the Lesson page");
     for (const [lessonFile, lessonNumber] of [["lesson-binary-piano", 1], ["lesson-encoding-binary", 2]]) {
@@ -413,6 +414,17 @@ async function main() {
     assert.ok(encodingPage.includes(">Linked Student Activity</h2>"), "Lesson 2 lists its linked student activity");
     assert.match(encodingPage, /not ASCII/, "Lesson 2 separates the classroom code from ASCII");
     assert.match(encodingPage, /href="https:\/\/drive\.google\.com\/file\/d\/17NuMtajjN37nE-WtxJ6CkKpSyOM0XCP_\/view\?usp=drive_link"/, "Lesson 2 links the Encoding Binary resource");
+    const decodingPage = fs.readFileSync(path.join(root, "learning-pathways/lesson-decoding-binary.html"), "utf8");
+    assert.match(unitPlan, /href="\/learning-pathways\/lesson-decoding-binary\.html">Lesson</);
+    assert.deepEqual([...decodingPage.matchAll(/<span class="lesson-time">([^<]+)</g)].map((match) => match[1]),
+        ["0&ndash;5 min", "5&ndash;15 min", "15&ndash;25 min", "25&ndash;50 min", "50&ndash;60 min"]);
+    for (const text of ["128, 64, 32, 16, 8, 4, 2, 1", "01011110", "64 + 16 + 8 + 4 + 2 = 94",
+        "00101001", "32 + 8 + 1 = 41", "White is 1 and black is 0",
+        "at least one unmodelled row", "All 12 worksheet values are above 26"]) {
+        assert.ok(decodingPage.includes(text), `Lesson 3 includes ${text}`);
+    }
+    assert.match(decodingPage, /href="\/learning-pathways\/\?type=lesson#card-lesson-decoding-binary">Back to Lessons/);
+    assert.match(decodingPage, /data-print-page>Print \/ Save as PDF/);
     assert.throws(() => normalizeCards([{ ...sample, cardType: "task" }]), /invalid card type/);
     assert.deepEqual(normalizeCards([{ ...sample, cardType: "lesson", unit: "u", sequence: 3, strand: "x" }])[0],
         { ...normalizeCards([sample])[0], cardType: "lesson", unit: "u", sequence: 3 }, "Lessons keep a parent unit and sequence");
@@ -610,11 +622,12 @@ async function main() {
     let testVersion14 = false;
     let testVersion15 = false;
     let testVersion16 = false;
+    let testVersion17 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 16;
+            seedVersion = 17;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -731,6 +744,13 @@ async function main() {
                 stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
             }
             seedVersion = 16;
+        }
+        if (sql.includes("seed_version < 17") && seedVersion < 17 && testVersion17) {
+            assert.match(sql, /COALESCE\(existing\.card ->> 'href', ''\) = ''/);
+            assert.match(sql, /ORDER BY existing\.position/);
+            stored = stored.map((card) => card.id === "lesson-decoding-binary" && !card.href
+                ? { ...card, href: "/learning-pathways/lesson-decoding-binary.html" } : card);
+            seedVersion = 17;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -922,6 +942,23 @@ async function main() {
                 "Version 16 does not add an orphan activity when its Unit or Lesson was deleted");
         }
         testVersion16 = false;
+        testVersion17 = true;
+        const blankDecoding = { ...lessons[2], href: "", title: "Edited decoding" };
+        stored = [sample, blankDecoding];
+        seedVersion = 16;
+        const decodingMigrated = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(decodingMigrated, normalizeCards([sample, { ...blankDecoding, href: "/learning-pathways/lesson-decoding-binary.html" }]));
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), decodingMigrated);
+        stored = [{ ...blankDecoding, href: "/custom-lesson.html" }];
+        seedVersion = 16;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[0].href, "/custom-lesson.html");
+        stored = [sample];
+        seedVersion = 16;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]));
+        stored = [blankDecoding];
+        seedVersion = 17;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[0].href, "");
+        testVersion17 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;
@@ -1003,7 +1040,9 @@ async function main() {
     await testEditor();
     await testDashboard();
     const serverSource = fs.readFileSync(path.join(root, "server.js"), "utf8");
-    assert.ok(serverSource.indexOf('require("./learning-pathways/library-store")') < serverSource.indexOf("app.use(express.static(__dirname))"));
+    const registration = serverSource.indexOf('require("./learning-pathways/library-store")');
+    const staticFiles = serverSource.indexOf("app.use(express.static(__dirname,");
+    assert.ok(registration >= 0 && staticFiles > registration);
     console.log("Learning Pathways library, persistence, editor and dashboard regressions passed.");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

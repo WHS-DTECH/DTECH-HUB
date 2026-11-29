@@ -122,6 +122,10 @@ Demonstration (30-40 min), Guided practice (40-50 min) and Plenary (50-60 min).
 Students build their Binary Piano before the place-value demonstration.
 Version 12 links a still-blank Encoding Binary lesson to `lesson-encoding-binary.html`
 (Lesson 2 page, built from the Lesson 02 PDF, with a Linked Student Activity section).
+Version 17 links a still-blank Decoding Binary lesson to `lesson-decoding-binary.html`
+without replacing custom links. Lesson 3 uses the Bytes Worksheet and exercise
+books to decode eight-bit values; the A=1 to Z=26 classroom key does not assign
+letters to the worksheet's values.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 
