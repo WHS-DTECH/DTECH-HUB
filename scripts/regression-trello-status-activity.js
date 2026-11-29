@@ -31,6 +31,8 @@ assert.match(lessonPage, /href="\/learning-pathways\/activity-trello-status\.htm
 const lessonSteps = [...lessonPage.matchAll(/<li class="lesson-phase">([\s\S]*?)<\/li>/g)].map((match) => match[1]);
 assert.match(lessonSteps[1], /class="lesson-activity-pill" href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/,
     "The Licence Kit button appears in the lesson's second step");
+assert.match(lessonSteps[1], /<strong>Teacher note:<\/strong> Let students follow the kit independently first\.[\s\S]*?Use the class findings to revise the kit afterwards\./,
+    "The Teacher note is included with the Licence Kit test");
 assert.match(lessonSteps[2], /class="lesson-activity-pill" href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/,
     "The practice activity button appears in the lesson's third step");
 assert.match(lessonPage, /Display the Trello section of the Project Management slideshow\.[\s\S]*?Students copy the <strong>blue text<\/strong> into their exercise books\.[\s\S]*?Demonstrate how a task card moves through <strong>TODO<\/strong> &rarr; <strong>DOING<\/strong> &rarr; <strong>DONE<\/strong>\./,

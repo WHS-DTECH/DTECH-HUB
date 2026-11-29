@@ -932,6 +932,15 @@
     color: #fff;
 }
 
+.project-management-lesson-page .project-management-teacher-note {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-left: 4px solid #68b7df;
+    border-radius: 6px;
+    background: #f0f6fb;
+    color: #163a5c;
+}
+
 .project-management-lesson-hero .lesson-print-button {
     color: #163a5c;
 }
