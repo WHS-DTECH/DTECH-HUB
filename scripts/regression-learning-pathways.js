@@ -425,6 +425,7 @@ async function main() {
     }
     assert.match(decodingPage, /href="\/learning-pathways\/\?type=lesson#card-lesson-decoding-binary">Back to Lessons/);
     assert.match(decodingPage, /data-print-page>Print \/ Save as PDF/);
+    assert.match(decodingPage, /15&ndash;25 min<\/span><div><h3>Decode the worksheet<\/h3>[\s\S]*?whole Bytes Worksheet<\/strong>[\s\S]*?decimal total for each row[\s\S]*?help individual students at the board[\s\S]*?continue with the next row\./);
     for (const [id, label] of [
         ["1aK-68ZEd-Z_19HUUOYF3Q-qaB8RVs0kK", "Binary Piano template"],
         ["17NuMtajjN37nE-WtxJ6CkKpSyOM0XCP_", "Binary Code Messages (BinaryMsg.pdf)"],
