@@ -468,7 +468,8 @@ async function main() {
     assert.match(trelloLessonPage, /New users test Google sign-up; returning users test Google sign-in/);
     assert.match(trelloLessonPage, /Could you follow this guide next year without the teacher talking you through it\?/);
     assert.match(trelloLessonPage, /Test the Trello Licence Kit<\/strong>/);
-    assert.match(trelloLessonPage, /Once the test result is recorded, move the test card to <strong>DONE<\/strong>, even if it uncovered a problem/);
+    assert.match(trelloLessonPage, /complete the practice board and move-the-card challenge, then use the activity checklist to record their Licence Kit test/);
+    assert.match(trelloLessonPage, /Once the test is finished and its result is recorded, move the card to <strong>DONE<\/strong>, even if it uncovered a problem/);
     assert.match(trelloLessonPage, /first piece of evidence for the final <strong>Trello Report<\/strong>/);
     for (const pathway of ["Kit Testers", "Own Project"]) assert.match(projectManagementPage, new RegExp(`<h3>${pathway}</h3>`));
     assert.match(projectManagementPage, /Trello Report using the SeniorDTECH format/);

@@ -51,6 +51,39 @@
             retry: "The test has its recorded result and screenshot. Treat the sign as a separate task."
         }
     ];
+    const checklistStatuses = ["Pass", "Issue", "Blocked", "Not tested"];
+    const kitChecklist = [
+        {
+            id: "find-open-kit",
+            title: "Find and open the kit",
+            prompt: "Was the kit easy to find in DTECH-HUB? Did its Trello link open the right page?"
+        },
+        {
+            id: "google-sign-in",
+            title: "Sign up or sign in with Google",
+            prompt: "Was it clear which option and account to use? Test the route that applies to you."
+        },
+        {
+            id: "board-setup",
+            title: "Create or check this year\u2019s board",
+            prompt: "Could you find the setup steps, name the board and check that it was private? If you used an existing board, mark board creation Not tested and record which settings you verified."
+        },
+        {
+            id: "three-lists",
+            title: "Set up the three lists",
+            prompt: "Could you add or rename the lists and put them in order: TODO \u2192 DOING \u2192 DONE?"
+        },
+        {
+            id: "find-board-again",
+            title: "Find the board again",
+            prompt: "Could you reopen your board? Was it clear where to start when you return next year?"
+        },
+        {
+            id: "follow-independently",
+            title: "Follow the guide independently",
+            prompt: "Did the screenshots and button names match what you saw? Where did you have to guess or ask for help?"
+        }
+    ];
 
     function checkPracticePlacement(cardId, selected) {
         const card = practiceCards.find((item) => item.id === cardId);
@@ -61,6 +94,28 @@
             correct: selected === card.answer,
             feedback: selected === card.answer ? card.correct : card.retry
         };
+    }
+
+    function buildTestSummary(results, cardList) {
+        const byId = new Map(results.map((result) => [result.id, result]));
+        const lines = [
+            "Test the Trello Licence Kit",
+            "Card: Test the Trello Licence Kit",
+            `Current list: ${LISTS.includes(cardList) ? cardList : "Not selected"}`,
+            ""
+        ];
+        kitChecklist.forEach((item) => {
+            const result = byId.get(item.id) || {};
+            const status = checklistStatuses.includes(result.status) ? result.status : "Not recorded";
+            lines.push(`${item.title} \u2014 ${status}`);
+            lines.push(`Note: ${result.note?.trim() || "Not provided"}`);
+            if (status === "Issue" || status === "Blocked") {
+                lines.push(`Expected: ${result.expected?.trim() || "Not provided"}`);
+                lines.push(`Happened: ${result.happened?.trim() || "Not provided"}`);
+                lines.push(`What would help: ${result.help?.trim() || "Not provided"}`);
+            }
+        });
+        return lines.join("\n");
     }
 
     function createChallengeState() {
@@ -91,7 +146,16 @@
         };
     }
 
-    if (typeof window !== "undefined") window.TrelloStatusActivity = { practiceCards, challengeSteps, checkPracticePlacement, createChallengeState, advanceChallenge };
+    if (typeof window !== "undefined") window.TrelloStatusActivity = {
+        practiceCards,
+        challengeSteps,
+        checklistStatuses,
+        kitChecklist,
+        checkPracticePlacement,
+        createChallengeState,
+        advanceChallenge,
+        buildTestSummary
+    };
     const root = typeof document !== "undefined" ? document.querySelector(".trello-status-activity") : null;
     if (!root) return;
 
@@ -105,6 +169,12 @@
     const challengeFeedback = $("#trello-status-challenge-feedback");
     const challengeFinished = $("#trello-status-challenge-finished");
     const finalBoard = $("#trello-status-final-board");
+    const kitChecksHost = $("#trello-status-kit-checks");
+    const kitForm = $("#trello-status-kit-form");
+    const copySummaryButton = $("#trello-status-copy-summary");
+    const copySummaryFeedback = $("#trello-status-copy-feedback");
+    const summaryLabel = $("#trello-status-summary-label");
+    const summaryOutput = $("#trello-status-summary");
     let challengeState = createChallengeState();
 
     function element(tag, className, text) {
@@ -131,6 +201,82 @@
             options.append(label);
         });
         return fieldset;
+    }
+
+    function createChecklistField(item, key, labelText, required) {
+        const label = element("label", "trello-status-check-field");
+        label.append(element("span", "", labelText));
+        const input = element("textarea");
+        input.name = `kit-${key}-${item.id}`;
+        input.rows = 2;
+        input.required = required;
+        input.placeholder = labelText;
+        label.append(input);
+        return { label, input };
+    }
+
+    function renderKitCheck(item) {
+        const article = element("article", "trello-status-kit-check");
+        article.append(element("h3", "", item.title), element("p", "trello-status-kit-prompt", item.prompt));
+
+        const resultGroup = element("fieldset", "trello-status-result-group");
+        resultGroup.append(element("legend", "", "Result"));
+        const options = element("div", "trello-status-result-options");
+        checklistStatuses.forEach((status, index) => {
+            const label = element("label", "trello-status-result-option");
+            const input = element("input");
+            input.type = "radio";
+            input.name = `kit-status-${item.id}`;
+            input.value = status;
+            input.required = true;
+            input.id = `kit-status-${item.id}-${index}`;
+            label.htmlFor = input.id;
+            label.append(input, element("span", "", status));
+            options.append(label);
+        });
+        resultGroup.append(options);
+
+        const note = createChecklistField(item, "note", "Short note", true);
+        note.input.id = `kit-note-${item.id}`;
+        note.input.placeholder = "What worked, or what was unclear or blocked?";
+
+        const details = element("div", "trello-status-issue-details");
+        details.hidden = true;
+        const detailFields = [
+            createChecklistField(item, "expected", "What you expected", false),
+            createChecklistField(item, "happened", "What happened", false),
+            createChecklistField(item, "help", "What would help", false)
+        ];
+        detailFields.forEach(({ label }) => details.append(label));
+
+        resultGroup.addEventListener("change", () => {
+            const selected = resultGroup.querySelector("input:checked")?.value || "";
+            const needsDetails = selected === "Issue" || selected === "Blocked";
+            details.hidden = !needsDetails;
+            detailFields.forEach(({ input }) => {
+                input.required = needsDetails;
+            });
+        });
+
+        article.append(resultGroup, note.label, details);
+        return article;
+    }
+
+    function collectKitResults() {
+        return kitChecklist.map((item) => ({
+            id: item.id,
+            status: root.querySelector(`input[name="kit-status-${item.id}"]:checked`)?.value || "",
+            note: $(`#kit-note-${item.id}`).value,
+            expected: $(`[name="kit-expected-${item.id}"]`).value,
+            happened: $(`[name="kit-happened-${item.id}"]`).value,
+            help: $(`[name="kit-help-${item.id}"]`).value
+        }));
+    }
+
+    function selectSummaryForManualCopy() {
+        summaryOutput.focus();
+        summaryOutput.select();
+        copySummaryFeedback.textContent = "Automatic copying is unavailable. The summary is selected; press Ctrl+C to copy it, then paste it into your Trello card.";
     }
 
     function renderBoard(host, cards) {
@@ -201,6 +347,7 @@
     }
 
     practiceCards.forEach((card) => practiceHost.append(renderPracticeCard(card)));
+    kitChecklist.forEach((item) => kitChecksHost.append(renderKitCheck(item)));
     renderChallenge();
     challengeCheck.addEventListener("click", () => {
         const selected = challengeChoice.querySelector("input:checked")?.value || "";
@@ -210,6 +357,24 @@
         if (result.correct) {
             challengeState = result.state;
             renderChallenge();
+        }
+    });
+    copySummaryButton.addEventListener("click", async () => {
+        if (!kitForm.reportValidity()) return;
+        const cardList = root.querySelector('input[name="trello-test-card-list"]:checked')?.value || "";
+        summaryOutput.value = buildTestSummary(collectKitResults(), cardList);
+        summaryLabel.hidden = false;
+        summaryOutput.hidden = false;
+
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+            selectSummaryForManualCopy();
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(summaryOutput.value);
+            copySummaryFeedback.textContent = "Summary copied. Paste it into your Trello card.";
+        } catch {
+            selectSummaryForManualCopy();
         }
     });
 })();

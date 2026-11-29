@@ -145,9 +145,11 @@ Planned until their teacher pages exist.
 Lesson 1 links separately to the repeatable setup guide
 `practical-skills/trello-licence-kit.html` and the interactive
 `activity-trello-status.html`. The guide is a standalone Licence Kit Library
-card. The activity gives retryable placement feedback and does not save answers
-or add a Task List completion. Migration v22 adds its activity card once when
-the Project Management unit exists, without restoring later deletions.
+card. The activity gives retryable placement feedback, records the Kit test
+checklist, and copies a summary for the student's Trello card. Answers are not
+saved or added to a Task List completion. Migration v22 adds its activity card
+once when the Project Management unit exists, without restoring later
+deletions.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 

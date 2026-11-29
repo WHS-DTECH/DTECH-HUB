@@ -14,9 +14,14 @@ const library = JSON.parse(read("learning-pathways/library.json"));
 
 const ids = [...activityPage.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.equal(new Set(ids).size, ids.length, "Activity page IDs are unique");
-for (const heading of ["Your Mission", "You Will Need", "Choose a list for each card", "Move the card as work changes", "Finished?"]) {
+for (const heading of ["Your Mission", "You Will Need", "Choose a list for each card", "Move the card as work changes",
+    "Record your Trello Licence Kit test", "Apply it on your real Trello board", "Finished?"]) {
     assert.ok(activityPage.includes(`>${heading}</h2>`), `Activity includes ${heading}`);
 }
+assert.match(activityPage, /name="trello-test-card-list" value="TODO" required/);
+assert.match(activityPage, /id="trello-status-copy-summary">Copy test summary/);
+assert.match(activityPage, /Test the Trello Licence Kit<\/strong>/);
+assert.match(activityPage, /Can a test go in DONE if you found a problem\?/);
 assert.match(activityPage, /href="\/learning-pathways\/\?type=activity#card-activity-trello-status"/);
 assert.match(activityPage, /href="\/learning-pathways\/lesson-project-management-trello\.html"/);
 assert.match(activityPage, /using the keyboard/);
@@ -47,6 +52,24 @@ const activity = window.TrelloStatusActivity;
 assert.deepEqual(Array.from(activity.practiceCards, (card) => [card.id, card.answer]), [
     ["licence-kit-test", "TODO"], ["testing-in-progress", "DOING"], ["testing-evidence", "DONE"]
 ]);
+assert.deepEqual(Array.from(activity.checklistStatuses), ["Pass", "Issue", "Blocked", "Not tested"]);
+assert.deepEqual(Array.from(activity.kitChecklist, (item) => item.title), [
+    "Find and open the kit",
+    "Sign up or sign in with Google",
+    "Create or check this year\u2019s board",
+    "Set up the three lists",
+    "Find the board again",
+    "Follow the guide independently"
+]);
+const summary = activity.buildTestSummary([
+    { id: "find-open-kit", status: "Issue", note: "The button was hard to find.", expected: "A clear library link.", happened: "I searched several pages.", help: "Add a library label." },
+    { id: "board-setup", status: "Not tested", note: "I used my existing board and checked privacy." }
+], "DOING");
+assert.match(summary, /Card: Test the Trello Licence Kit\nCurrent list: DOING/);
+assert.match(summary, /Find and open the kit \u2014 Issue\nNote: The button was hard to find\.\nExpected: A clear library link\.\nHappened: I searched several pages\.\nWhat would help: Add a library label\./);
+assert.match(summary, /Create or check this year\u2019s board \u2014 Not tested\nNote: I used my existing board and checked privacy\./);
+assert.match(activityScript, /details\.hidden = !needsDetails/);
+assert.match(activityScript, /kitForm\.reportValidity\(\)/);
 assert.equal(activity.checkPracticePlacement("licence-kit-test", "DOING").correct, false);
 assert.match(activity.checkPracticePlacement("licence-kit-test", "DOING").feedback, /has not started/);
 assert.equal(activity.checkPracticePlacement("testing-in-progress", "DOING").correct, true);

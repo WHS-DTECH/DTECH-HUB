@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Activity: TODO, DOING or DONE? | Project Management | DTECH-HUB</title>
-    <meta name="description" content="Practise placing project tasks in TODO, DOING or DONE, then move one Trello card as its work changes.">
+    <meta name="description" content="Practise TODO, DOING or DONE, record your Trello Licence Kit test, and copy the results into a Trello card.">
     <meta name="hub-google-client-id" content="239433605438-ur2omagmkluhhn7i319g0i82l4l5l1j8.apps.googleusercontent.com">
     <meta name="hub-google-allowed-domain" content="westlandhigh.school.nz">
     <link rel="icon" href="../images/favicon.ico">
@@ -51,14 +51,14 @@
             </section>
 
             <section class="panel-section trello-status-part" aria-labelledby="trello-status-practice">
-                <p class="encoding-part-label">Part A</p>
+                <p class="encoding-part-label">Part A &middot; Practise moving cards</p>
                 <h2 id="trello-status-practice">Choose a list for each card</h2>
                 <p>For each card, select the list that matches its current status, then choose <strong>Check placement</strong>. You can select a list by clicking it or using the keyboard.</p>
                 <div id="trello-status-practice-cards" class="trello-status-practice-cards"></div>
             </section>
 
             <section class="panel-section trello-status-part" aria-labelledby="trello-status-challenge">
-                <p class="encoding-part-label">Part B</p>
+                <p class="encoding-part-label">Part A &middot; Move-the-card challenge</p>
                 <h2 id="trello-status-challenge">Move the card as work changes</h2>
                 <p>Follow the same card through each update. Choose where it belongs now. A new task can be created even when the test card is finished.</p>
                 <p id="trello-status-update-count" class="trello-status-update-count" aria-live="polite"></p>
@@ -74,9 +74,41 @@
                 </div>
             </section>
 
+            <section class="panel-section trello-status-part" aria-labelledby="trello-status-kit-checklist">
+                <p class="encoding-part-label">Part B</p>
+                <h2 id="trello-status-kit-checklist">Record your Trello Licence Kit test</h2>
+                <p>Use your exercise-book notes to record what happened when you followed the guide. Choose a result and write a short note for every check.</p>
+                <p class="trello-status-checklist-guidance">If a blocker stops you reaching a later check, mark it <strong>Not tested</strong> and say why. If you already had a board, mark board creation <strong>Not tested</strong> and note which settings you verified.</p>
+                <p class="trello-status-checklist-guidance">This checklist is not saved when you leave the page. Copy its summary into your Trello card, or keep your notes in your exercise book if you are locked out.</p>
+                <form id="trello-status-kit-form" class="trello-status-kit-form">
+                    <div id="trello-status-kit-checks" class="trello-status-kit-checks"></div>
+                    <fieldset class="trello-status-card-list">
+                        <legend>Choose the current list for your Trello card.</legend>
+                        <div class="trello-status-result-options trello-status-card-list-options">
+                            <label class="trello-status-result-option"><input type="radio" name="trello-test-card-list" value="TODO" required><span>TODO</span></label>
+                            <label class="trello-status-result-option"><input type="radio" name="trello-test-card-list" value="DOING" required><span>DOING</span></label>
+                            <label class="trello-status-result-option"><input type="radio" name="trello-test-card-list" value="DONE" required><span>DONE</span></label>
+                        </div>
+                    </fieldset>
+                    <div class="trello-status-summary-actions">
+                        <button type="button" class="button button-primary" id="trello-status-copy-summary">Copy test summary</button>
+                        <p id="trello-status-copy-feedback" class="trello-status-feedback" role="status" aria-live="polite"></p>
+                    </div>
+                    <label id="trello-status-summary-label" class="trello-status-summary-label" for="trello-status-summary" hidden>Summary for your Trello card</label>
+                    <textarea id="trello-status-summary" class="trello-status-summary" rows="12" readonly hidden></textarea>
+                </form>
+            </section>
+
+            <section class="panel-section trello-status-part" aria-labelledby="trello-status-real-card">
+                <p class="encoding-part-label">Part C</p>
+                <h2 id="trello-status-real-card">Apply it on your real Trello board</h2>
+                <p>Create a real Trello card called <strong>Test the Trello Licence Kit</strong>. Paste your test summary into it and move the card to the list you selected above. If you are still locked out of Trello, keep your notes in your exercise book and transfer them when you regain access.</p>
+                <p class="trello-status-checklist-guidance"><strong>Final checkpoint:</strong> “Can a test go in DONE if you found a problem?” Yes, once the test is finished and the result is recorded. Any proposed fix gets its own <strong>TODO</strong> card.</p>
+            </section>
+
             <section class="panel-section activity-finished" aria-labelledby="trello-status-finished">
                 <h2 id="trello-status-finished">Finished?</h2>
-                <p>When you can explain why a task belongs in TODO, DOING or DONE, use the classroom checkpoint on your own Trello board.</p>
+                <p>Before you finish, check that your test result is recorded and any proposed fix has its own TODO card.</p>
             </section>
             <noscript><p class="panel-section">This activity needs JavaScript turned on.</p></noscript>
         </main>
