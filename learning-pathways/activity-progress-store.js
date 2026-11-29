@@ -4,6 +4,7 @@ const BIT_PATTERN = /^[01]{5}$/;
 const TECHNOLOGY = "TECHNOLOGY";
 const letterValue = (letter) => letter.charCodeAt(0) - 64;
 const toBinary = (value) => value.toString(2).padStart(5, "0");
+const decoding = require("./decoding-binary-answers");
 const bits = (value) => (typeof value === "string" && BIT_PATTERN.test(value) ? value : "");
 
 // T (index 0) is the worked example, so students encode the nine letters after it.
@@ -51,6 +52,25 @@ const trackedActivities = {
                 ...(missing.length ? [`Still to finish: ${missing.join(", ")}`] : []),
                 word ? `Optional word: ${word} (${wordDone ? "encoded correctly" : "not finished yet"})` : "Optional word: not attempted"
             ];
+        }
+    },
+    "activity-decoding-binary": {
+        title: "Decoding Binary",
+        shortTitle: "Decoding",
+        strand: "digital-systems",
+        unit: "binary-and-data",
+        lesson: "lesson-decoding-binary",
+        context: "Binary & Data \u2022 Lesson 3",
+        unitTitle: "Binary & Data",
+        lessonLabel: "Lesson 3",
+        required: true,
+        href: "/learning-pathways/activity-decoding-binary.html",
+        sanitize: decoding.sanitize,
+        missing: decoding.missing,
+        summary(responses) {
+            const missing = this.missing(responses);
+            return [`Part D letters correct: ${decoding.letters.length - missing.length} of ${decoding.letters.length}`,
+                ...(missing.length ? [`Still to finish: ${missing.join(", ")}`] : [])];
         }
     }
 };

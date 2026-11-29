@@ -260,6 +260,19 @@
     "visual": { "icon": "A1" }
   },
   {
+    "id": "activity-decoding-binary",
+    "title": "Decoding Binary",
+    "summary": "Decode eight-bit binary numbers and use the classroom key to uncover a three-word sentence.",
+    "yearLevel": "Junior DTECH",
+    "area": "Digital systems",
+    "status": "active",
+    "cardType": "activity",
+    "lesson": "lesson-decoding-binary",
+    "sequence": 1,
+    "href": "/learning-pathways/activity-decoding-binary.html",
+    "visual": { "icon": "A1" }
+  },
+  {
     "id": "activity-number-system",
     "title": "Theory Notes - Number System",
     "summary": "Copy the slide \"Number System\" into your exercise books.",

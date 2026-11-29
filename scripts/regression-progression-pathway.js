@@ -210,7 +210,7 @@ async function main() {
     assert.match(serverSource, /homeroom: pickRowValue\(lower, \["homeroom", "home_room", "home room"/,
         "Explicit homeroom takes priority over class fields");
     const registrationStart = serverSource.indexOf("async function getYear7To10Students(");
-    const registrationEnd = serverSource.indexOf("app.use(express.static", registrationStart);
+    const registrationEnd = serverSource.indexOf("registerTypingKit(app", registrationStart);
     let directoryAdapter;
     let activityStudents;
     vm.runInNewContext(serverSource.slice(registrationStart, registrationEnd), {
@@ -448,7 +448,8 @@ async function main() {
         const teacherMapping = await (await fetch(`${base}/mapping`, { headers })).json();
         assert.equal(teacherMapping.revision, 0, "Unpublished mapping uses the workbook defaults");
         assert.deepEqual(teacherMapping.mapping, JSON.parse(JSON.stringify(defaults)));
-        assert.deepEqual(teacherMapping.activities.map((activity) => activity.id), ["activity-encoding-binary"]);
+        assert.deepEqual(teacherMapping.activities.map((activity) => activity.id),
+            ["activity-encoding-binary", "activity-decoding-binary"]);
         assert.equal((await fetch(mappingUrl, { headers })).status, 403, "Teachers cannot open the admin mapping");
         const publish = (mapping, revision, role = "admin") => fetch(mappingUrl, { method: "PUT", headers: { ...headers, "x-test-role": role }, body: JSON.stringify({ mapping, revision }) });
         assert.equal((await publish(defaults, 0, "teacher")).status, 403, "Teachers cannot publish mappings");

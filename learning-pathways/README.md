@@ -126,6 +126,10 @@ Version 17 links a still-blank Decoding Binary lesson to `lesson-decoding-binary
 without replacing custom links. Lesson 3 uses the Bytes Worksheet and exercise
 books to decode eight-bit values; the A=1 to Z=26 classroom key does not assign
 letters to the worksheet's values.
+Version 18 adds the separate Decoding Binary digital activity when its unit and
+lesson exist. Students check eight cards to reveal a three-word sentence; their
+answers save automatically and completion appears in the Task List. The digital
+sentence uses different bytes from the worksheet.
 
 ### Card types: Curriculum Elements, Units, Lessons and Lesson Activities
 

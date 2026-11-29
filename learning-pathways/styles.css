@@ -1838,6 +1838,59 @@
     font-size: 3.5rem;
     line-height: 1;
 }
+
+.decoding-bits {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+    max-width: none;
+}
+
+.decoding-bits .encoding-toggle {
+    min-width: 0;
+    min-height: 54px;
+    font-size: 1.15rem;
+    cursor: default;
+}
+
+.decoding-bits .encoding-toggle small {
+    font-size: 0.7rem;
+}
+
+.decoding-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 260px);
+    gap: 18px;
+    align-items: start;
+}
+
+.decoding-hint {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 16px;
+    border: 1px solid #e6c46b;
+    border-radius: 16px;
+    background: #fff8df;
+}
+
+.decoding-hint h3 { margin-top: 0; }
+.decoding-hint p:last-child { margin-bottom: 0; }
+.decoding-words { grid-column: 1; grid-row: 1; min-width: 0; }
+.decoding-word + .decoding-word { margin-top: 20px; }
+.decoding-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.decoding-card-title { margin: 0; color: #1f6b3a; font-size: 1rem; }
+.decoding-example { max-width: 520px; }
+.decoding-fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.decoding-fields label { display: grid; gap: 4px; font-weight: 700; }
+.decoding-fields input { width: 110px; padding: 8px; border: 2px solid #aebdca; border-radius: 8px; font: inherit; }
+.decoding-card .button { justify-self: start; border: 0; cursor: pointer; }
+.decoding-sentence { display: flex; flex-wrap: wrap; gap: 16px; }
+.decoding-sentence-word { display: flex; gap: 6px; }
+
+@media (max-width: 760px) {
+    .decoding-layout { grid-template-columns: minmax(0, 1fr); }
+    .decoding-hint { grid-column: 1; grid-row: 1; }
+    .decoding-words { grid-column: 1; grid-row: 2; }
+}
 .lesson-print-button {
     border: 0;
     background: #fff;

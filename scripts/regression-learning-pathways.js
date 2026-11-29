@@ -443,7 +443,8 @@ async function main() {
         { ...normalizeCards([sample])[0], cardType: "activity", lesson: "lesson-binary-piano", sequence: 2 }, "Lesson Activities keep a parent lesson and sequence");
     assert.deepEqual(activities.map((card) => [card.id, card.lesson, card.sequence, card.href]), [["activity-build-your-binary-piano",
         "lesson-binary-piano", 2, "/learning-pathways/activity-build-your-binary-piano.html"], ["activity-encoding-binary",
-        "lesson-encoding-binary", 1, "/learning-pathways/activity-encoding-binary.html"], ["activity-number-system",
+        "lesson-encoding-binary", 1, "/learning-pathways/activity-encoding-binary.html"], ["activity-decoding-binary",
+        "lesson-decoding-binary", 1, "/learning-pathways/activity-decoding-binary.html"], ["activity-number-system",
         "lesson-binary-piano", 1, "/learning-pathways/activity-number-system.html"]], "Lesson Activity cards for Lessons 1 and 2");
     const theoryPage = fs.readFileSync(path.join(root, "learning-pathways/activity-number-system.html"), "utf8");
     assert.match(theoryPage, /Copy the slide &ldquo;Number System&rdquo; into your exercise books\./);
@@ -632,11 +633,12 @@ async function main() {
     let testVersion15 = false;
     let testVersion16 = false;
     let testVersion17 = false;
+    let testVersion18 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 17;
+            seedVersion = 18;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -761,6 +763,16 @@ async function main() {
                 ? { ...card, href: "/learning-pathways/lesson-decoding-binary.html" } : card);
             seedVersion = 17;
         }
+        if (sql.includes("seed_version < 18") && seedVersion < 18 && testVersion18) {
+            assert.match(sql, /'lesson-decoding-binary'[\s\S]*'binary-and-data'/);
+            const added = JSON.parse(params[0]);
+            assert.deepEqual(added.map((card) => card.id), ["activity-decoding-binary"]);
+            if (stored.some((card) => card.id === "lesson-decoding-binary" && card.cardType === "lesson")
+                && stored.some((card) => card.id === "binary-and-data" && card.cardType === "unit")) {
+                stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
+            }
+            seedVersion = 18;
+        }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
     const app = express();
@@ -784,7 +796,7 @@ async function main() {
         stored = [existing, sample, { ...sample, id: "programming" }, { ...sample, id: "algorithms" }];
         seedVersion = 1;
         const merged = await (await fetch(`${base}/learning-pathways/library.json`)).json();
-        assert.equal(merged.length, 18);
+        assert.equal(merged.length, 19);
         assert.deepEqual(merged.slice(0, 2), normalizeCards([existing, sample]), "Unrelated cards remain unchanged");
         assert.equal(merged[2].title, "Programming & Algorithms");
         assert.match(merged[2].summary, /algorithms.*debug.*test and improve/);
@@ -793,7 +805,7 @@ async function main() {
             { ...sample, id: "programming" }, { ...sample, id: "algorithms" }];
         seedVersion = 1;
         const preserved = await (await fetch(`${base}/learning-pathways/library.json`)).json();
-        assert.equal(preserved.length, 17);
+        assert.equal(preserved.length, 18);
         assert.equal(preserved[1].title, "Edited combined card", "Existing combined edits are preserved");
         const oldData = { ...sample, id: "data", title: "Data", area: "Data" };
         stored = [sample, oldData];
@@ -968,6 +980,26 @@ async function main() {
         seedVersion = 17;
         assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json())[0].href, "");
         testVersion17 = false;
+        testVersion18 = true;
+        const decodingParents = [units.find((card) => card.id === "binary-and-data"), lessons[2]];
+        const decodingActivity = activities.find((card) => card.id === "activity-decoding-binary");
+        stored = [sample, ...decodingParents];
+        seedVersion = 17;
+        const decodingPublished = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(decodingPublished, normalizeCards([sample, ...decodingParents, decodingActivity]));
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), decodingPublished);
+        stored = [...decodingParents, { ...decodingActivity, title: "Edited decoding" }];
+        seedVersion = 17;
+        assert.equal((await (await fetch(`${base}/learning-pathways/library.json`)).json()).at(-1).title, "Edited decoding");
+        stored = decodingParents;
+        seedVersion = 18;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards(decodingParents));
+        for (const parent of decodingParents) {
+            stored = [parent];
+            seedVersion = 17;
+            assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([parent]));
+        }
+        testVersion18 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;
