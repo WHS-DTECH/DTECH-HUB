@@ -459,13 +459,17 @@ async function main() {
         assert.ok(fs.existsSync(path.join(root, ...link[1].slice(1).split("/"))), "Trello lesson navigation links resolve");
     }
     assert.match(trelloLessonPage, /src="print-page\.js"/, "The existing print action is wired");
-    for (const part of ["Exercise-book notes", "Part 2 &mdash; Trello Licence Kit",
-        "Part 3 &mdash; Activity: TODO, DOING or DONE?", "Classroom checkpoint"]) {
+    for (const part of ["Exercise-book notes", "Test the Trello Licence Kit",
+        "TODO, DOING or DONE?", "Teacher checkpoint"]) {
         assert.ok(trelloLessonPage.includes(part), `Trello lesson includes ${part}`);
     }
     assert.match(trelloLessonPage, /href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/);
     assert.match(trelloLessonPage, /href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/);
-    assert.match(trelloLessonPage, /Students open their own Trello board, add one real task, place it in the list that matches its current status, and explain what would make it <strong>DONE<\/strong>\./);
+    assert.match(trelloLessonPage, /New users test Google sign-up; returning users test Google sign-in/);
+    assert.match(trelloLessonPage, /Could you follow this guide next year without the teacher talking you through it\?/);
+    assert.match(trelloLessonPage, /Test the Trello Licence Kit<\/strong>/);
+    assert.match(trelloLessonPage, /Once the test result is recorded, move the test card to <strong>DONE<\/strong>, even if it uncovered a problem/);
+    assert.match(trelloLessonPage, /first piece of evidence for the final <strong>Trello Report<\/strong>/);
     for (const pathway of ["Kit Testers", "Own Project"]) assert.match(projectManagementPage, new RegExp(`<h3>${pathway}</h3>`));
     assert.match(projectManagementPage, /Trello Report using the SeniorDTECH format/);
     assert.match(projectManagementPage, /href="\/task-list\.html#task-list-trello-report-title"/);

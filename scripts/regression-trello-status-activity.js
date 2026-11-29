@@ -23,8 +23,10 @@ assert.match(activityPage, /using the keyboard/);
 assert.match(activityPage, /role="status" aria-live="polite"/);
 assert.match(lessonPage, /href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/);
 assert.match(lessonPage, /href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/);
-assert.match(lessonPage, /Students copy the <strong>blue text<\/strong> into their exercise books\.[\s\S]*?Demonstrate one card moving from <strong>ToDo<\/strong> to <strong>Doing<\/strong> to <strong>Done<\/strong>\./,
+assert.match(lessonPage, /Display the Trello section of the Project Management slideshow\.[\s\S]*?Students copy the <strong>blue text<\/strong> into their exercise books\.[\s\S]*?Demonstrate how a task card moves through <strong>TODO<\/strong> &rarr; <strong>DOING<\/strong> &rarr; <strong>DONE<\/strong>\./,
     "Part 1 exercise-book notes remain unchanged");
+assert.match(lessonPage, /href="\/practical-skills\/trello-licence-kit\.html">Open Trello Licence Kit<\/a>/);
+assert.match(lessonPage, /href="\/learning-pathways\/activity-trello-status\.html">Open TODO, DOING or DONE\?<\/a>/);
 assert.deepEqual(library.filter((card) => card.id === "activity-trello-status").map((card) => [card.title, card.cardType, card.href]),
     [["TODO, DOING or DONE?", "activity", "/learning-pathways/activity-trello-status.html"]]);
 
