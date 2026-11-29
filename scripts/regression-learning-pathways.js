@@ -337,11 +337,23 @@ async function main() {
     assert.deepEqual(unitJumpLinks, [...unitPlan.matchAll(/<h2 id="([^"]+)"/g)].map((match) => match[1])
         .filter((id) => !["overview", "on-this-page"].includes(id)), "Unit Plan section pills follow page order");
     for (const heading of ["Context and Rationale", "Aims of Theme", "Contexts of Learning",
-        "School Values in this Theme", "Big Ideas", "Practical Learning Sequence"]) {
+        "School Values in this Theme", "Big Ideas", "Ministry of Education &bull; Knowledge and Practices", "Practical Learning Sequence"]) {
         assert.ok(unitPlan.includes(`>${heading}</h2>`), `Unit Plan includes ${heading}`);
     }
     assert.ok(unitPlan.indexOf('id="school-values"') < unitPlan.indexOf('id="big-ideas"') &&
-        unitPlan.indexOf('id="big-ideas"') < unitPlan.indexOf('id="learning-sequence"'), "Big Ideas sits between values and the learning sequence");
+        unitPlan.indexOf('id="big-ideas"') < unitPlan.indexOf('id="ministry-knowledge-practices"') &&
+        unitPlan.indexOf('id="ministry-knowledge-practices"') < unitPlan.indexOf('id="learning-sequence"'),
+        "Ministry statements follow Big Ideas and precede the learning sequence");
+    const ministry = unitPlan.match(/<section class="panel-section" aria-labelledby="ministry-knowledge-practices">([\s\S]*?)<\/section>/)[1];
+    for (const statement of [
+        "Digital systems use inputs, processes, outputs, and data to complete tasks and solve problems for users in different contexts.",
+        "Examine how the inputs, processes, outputs, and data work together in familiar digital systems.",
+        "Digital systems represent and use data in different forms, including text, numbers, images, and Boolean (true-or-false) values.",
+        "Analyse how data is used or represented in a program, digital system, or digital media outcome."
+    ]) assert.ok(ministry.includes(statement), "The Ministry statement is quoted exactly");
+    assert.match(ministry, /During Year 7[\s\S]*?How this unit contributes[\s\S]*?During Year 8[\s\S]*?How this unit contributes/);
+    assert.match(ministry, /true for 5 and E, but false for 5 and A/);
+    assert.match(ministry, /00010100[\s\S]*?20[\s\S]*?T[\s\S]*?41/);
     const bigIdeas = unitPlan.match(/<section class="panel-section" aria-labelledby="big-ideas">([\s\S]*?)<\/section>/)[1];
     for (const year of ["Year 7", "Year 8"]) assert.match(bigIdeas, new RegExp(`<h3>${year}</h3>`));
     for (const label of ["Understand", "Know", "Do"]) {
@@ -420,7 +432,7 @@ async function main() {
         ["0&ndash;5 min", "5&ndash;15 min", "15&ndash;25 min", "25&ndash;50 min", "50&ndash;60 min"]);
     for (const text of ["128, 64, 32, 16, 8, 4, 2, 1", "01011110", "64 + 16 + 8 + 4 + 2 = 94",
         "00101001", "32 + 8 + 1 = 41", "White is 1 and black is 0",
-        "at least one unmodelled row", "All 12 worksheet values are above 26"]) {
+        "All 12 worksheet values are above 26", "Year 7 teaching prompt:", "Year 8 teaching prompt:"]) {
         assert.ok(decodingPage.includes(text), `Lesson 3 includes ${text}`);
     }
     assert.match(decodingPage, /href="\/learning-pathways\/\?type=lesson#card-lesson-decoding-binary">Back to Lessons/);
