@@ -47,6 +47,7 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
             notified_document_key TEXT,
             PRIMARY KEY (student_email, kit_id, activity_index)
         )`).then(() => pool.query("ALTER TABLE practical_skills_submissions ADD COLUMN IF NOT EXISTS filed_document_key TEXT"))
+            .then(() => pool.query("ALTER TABLE practical_skills_submissions ADD COLUMN IF NOT EXISTS teacher_shared_document_key TEXT"))
             .then(() => pool.query(`CREATE TABLE IF NOT EXISTS practical_skills_filed_drawings (
                 student_email TEXT NOT NULL, document_key TEXT NOT NULL, filed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 PRIMARY KEY (student_email, document_key))`))
@@ -114,11 +115,13 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
     async function getSubmission(student, kit, index, documentKey) {
         if (!documentKey) return null;
         if (!(await pool.query("SELECT to_regclass('practical_skills_submissions') AS submissions_table")).rows[0]?.submissions_table) return null;
-        const row = (await pool.query(`SELECT document_key, submitted_at FROM practical_skills_submissions
+        await ensureSubmissionSchema();
+        const row = (await pool.query(`SELECT document_key, submitted_at, teacher_shared_document_key FROM practical_skills_submissions
             WHERE student_email = $1 AND kit_id = $2 AND activity_index = $3 AND document_key = $4
             AND submitted_at >= COALESCE((SELECT started_at FROM practical_skills_progress
                 WHERE student_email = $1 AND kit_id = $2), '-infinity'::timestamptz)`, [student, kit, index, documentKey])).rows[0];
-        return row ? { documentKey: row.document_key, submittedAt: row.submitted_at } : null;
+        return row ? { documentKey: row.document_key, submittedAt: row.submitted_at,
+            sharedWithTeacher: row.teacher_shared_document_key === row.document_key } : null;
     }
     function submission(activity, index, responses) {
         const block = B.reviewLinkBlock(activity);
@@ -268,6 +271,10 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                 }
                 if (blueprint) {
                     if (!shareBlueprint) throw Object.assign(new Error("Slideshow sharing is unavailable. Ask your teacher for help."), { status: 503 });
+                    await ensureSubmissionSchema();
+                    await pool.query(`UPDATE practical_skills_submissions SET teacher_shared_document_key = NULL
+                        WHERE student_email = $1 AND kit_id = $2 AND activity_index = $3 AND document_key = $4`,
+                    [email, item.kit, item.index, item.documentKey]);
                     await shareBlueprint({ studentEmail: email, documentKey: item.documentKey,
                         driveAccessToken: String(req.body?.driveAccessToken || "").trim() });
                     await syncCompletion(email, item.kit, item.content);
@@ -279,8 +286,11 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                     WHERE student_email = $1 AND kit_id = $2 AND activity_index = $3`, [email, item.kit, item.index])).rows[0] : null;
                 if (!existing) await pool.query(`INSERT INTO practical_skills_submissions (student_email, kit_id, activity_index, document_key, url)
                     VALUES ($1,$2,$3,$4,$5) ON CONFLICT (student_email, kit_id, activity_index)
-                    DO UPDATE SET document_key = EXCLUDED.document_key, url = EXCLUDED.url, submitted_at = NOW()`,
+                    DO UPDATE SET document_key = EXCLUDED.document_key, url = EXCLUDED.url, submitted_at = NOW(), teacher_shared_document_key = NULL`,
                 [email, item.kit, item.index, item.documentKey, item.url]);
+                if (blueprint) await pool.query(`UPDATE practical_skills_submissions SET teacher_shared_document_key = $4
+                    WHERE student_email = $1 AND kit_id = $2 AND activity_index = $3 AND document_key = $4`,
+                [email, item.kit, item.index, item.documentKey]);
                 const activityTitle = item.content.worksheets[item.index].activity || `Activity ${item.index + 1}`;
                 let filing = { filed: false, reason: "no-permission" };
                 const driveAccessToken = String(req.body?.driveAccessToken || "").trim();
@@ -364,7 +374,7 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                         to_regclass('practical_skills_submissions') AS submissions_table`)).rows[0] || {};
                     const checks = tables.checks_table ? (await pool.query(`SELECT student_email, activity_index, document_key, policy, passed, checked_at
                         FROM practical_skills_document_checks WHERE kit_id = $1`, [kit])).rows : [];
-                    const submissions = tables.submissions_table ? (await pool.query(`SELECT student_email, activity_index, document_key, submitted_at
+                    const submissions = tables.submissions_table ? (await pool.query(`SELECT student_email, activity_index, document_key, submitted_at, teacher_shared_document_key
                         FROM practical_skills_submissions WHERE kit_id = $1`, [kit])).rows : [];
                     const comments = (await pool.query(`SELECT student_email, activity_index, document_key, comment, updated_at
                         FROM practical_skills_drawing_comments WHERE kit_id = $1`, [kit])).rows;
@@ -378,13 +388,14 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                             const mine = (list) => list.find((entry) => current(entry, email, row.started_at) &&
                                 Number(entry.activity_index) === index && entry.document_key === documentKey && documentKey);
                             const check = mine(checks.filter((entry) => entry.policy === activity.documentCheck));
-                            const submittedAt = mine(submissions)?.submitted_at || null;
+                            const submitted = mine(submissions);
+                            const submittedAt = submitted?.submitted_at || null;
                             const blueprint = activity.documentCheck === BLUEPRINT_POLICY;
                             const confirmed = check?.passed === true && Boolean(submittedAt && new Date(check.checked_at) >= new Date(submittedAt));
                             return [index, { url: documentKey ? url : "", documentKey, submittedAt,
                                 filed: !blueprint && filedDrawings.some((entry) => normalizeEmail(entry.student_email) === email && entry.document_key === documentKey && entry.synced === true),
                                 completed: blueprint ? (await get(email, kit, index, activity, row.responses || {}))?.passed === true : check?.passed === true,
-                                ...(blueprint ? { confirmed } : {}),
+                                ...(blueprint ? { confirmed, sharedWithTeacher: Boolean(submitted && submitted.teacher_shared_document_key === documentKey) } : {}),
                                 teacherComment: mine(comments)?.comment || "" }];
                         })));
                     }

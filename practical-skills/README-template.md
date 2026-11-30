@@ -174,7 +174,8 @@ are not shared retroactively: students can select **Share with teacher again**
 without changing the original submission time or teacher confirmation. Teachers
 open the link under **Licence Teacher Review → Class Kit Progress → Minecraft
 Builder Kit → Submissions** and confirm it after reviewing. A submission is not
-a continuous access check. Saving a link alone does not earn credit; replacing
+a continuous access check. Older submissions without a recorded sharing confirmation
+show **share again needed** until the student shares again. Saving a link alone does not earn credit; replacing
 the slideshow requires a new submission and confirmation.
 
 To revoke a certificate, open **Licence Teacher Review → Class Kit Progress**,

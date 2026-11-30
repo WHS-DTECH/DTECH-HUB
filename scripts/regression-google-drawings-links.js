@@ -259,6 +259,11 @@ async function fixture(t, { kitId = "kit-google-drawings", content = base(), blu
             if (row?.document_key === params[3]) row.filed_document_key = params[3];
             return { rows: [] };
         }
+        if (sql.startsWith("UPDATE practical_skills_submissions SET teacher_shared_document_key")) {
+            const row = submissions.get(subKey(params));
+            if (row?.document_key === params[3]) row.teacher_shared_document_key = sql.includes("= NULL") ? null : params[3];
+            return { rows: [] };
+        }
         if (sql.startsWith("SELECT to_regclass")) return { rows: [{ checks_table: tables ? "c" : null, submissions_table: tables ? "s" : null }] };
         if (sql.startsWith("SELECT content")) return { rows: [{ content: kit }] };
         if (sql.startsWith("SELECT responses")) return { rows: [{ responses: structuredClone(progress.responses) }] };
@@ -284,7 +289,8 @@ async function fixture(t, { kitId = "kit-google-drawings", content = base(), blu
         if (sql.startsWith("INSERT INTO practical_skills_submissions")) {
             const [student_email, kit_id, activity_index, document_key, url] = params;
             const old = submissions.get(subKey(params));
-            submissions.set(subKey(params), { ...old, student_email, kit_id, activity_index, document_key, url, submitted_at: new Date().toISOString() });
+            submissions.set(subKey(params), { ...old, student_email, kit_id, activity_index, document_key, url,
+                teacher_shared_document_key: null, submitted_at: new Date().toISOString() });
             return { rows: [] };
         }
         if (sql.startsWith("UPDATE practical_skills_submissions")) { submissions.get(subKey(params)).notified_document_key = params[3]; return { rows: [] }; }
@@ -365,6 +371,7 @@ async function fixture(t, { kitId = "kit-google-drawings", content = base(), blu
         kit, progress, sync, request, notices, certificateEmails, filings, shares, verification, failEmail: (value) => { emailFails = value; },
         failFiling: (value) => { fileFails = value; },
         filingReason: (value) => { fileReason = value; },
+        forgetSharingConfirmation: (index) => { submissions.get(subKey([email, kitId, index])).teacher_shared_document_key = null; },
         legacyFiled: (index) => {
             const document_key = B.documentLinkKey(link(index));
             filedDrawings.set(`${email}|${document_key}`, { student_email: email, document_key, synced: false, reason: null });
@@ -617,6 +624,15 @@ test("drawing and Blueprint Submit request permission before saving and send a v
     assert.deepEqual(calls, ["permission"], "Permission failures are surfaced, never silently submitted");
     assert.equal(state.driveSetupInProgress, false);
     assert.equal(state.documentCheckInProgress, false);
+    error = "";
+    state.submissions[0] = { documentKey: "google-file:ship", sharedWithTeacher: true };
+    context.document = { getElementById: () => ({ dataset: { teacherComment: "Review feedback" } }) };
+    let displayed;
+    context.showDocumentVerification = (_verification, submission, comment) => { displayed = { submission, comment }; };
+    context.loadJson = async () => { throw new Error("Sharing failed"); };
+    await assert.rejects(context.submitForReview(0), /Sharing failed/);
+    assert.equal(state.submissions[0].sharedWithTeacher, false);
+    assert.equal(displayed.comment, "Review feedback");
 });
 
 test("submitted and completed Blueprint slideshows remain shareable", () => {
@@ -626,17 +642,25 @@ test("submitted and completed Blueprint slideshows remain shareable", () => {
     const url = "https://docs.google.com/presentation/d/slides-id/edit";
     const elements = new Map();
     const el = (id) => {
-        if (!elements.has(id)) elements.set(id, { classList: { toggle() {} }, setAttribute() {}, removeAttribute() {} });
+        if (!elements.has(id)) elements.set(id, { dataset: {}, classList: { toggle() {} }, setAttribute() {}, removeAttribute() {} });
         return elements.get(id);
     };
     const state = { email: "student@school.nz", kitId: "kit-minecraft-builder-kit", content: { activities: [activity] },
         completedActivities: {}, submissions: {}, progressLoaded: true, responses: { "0-blocks": { "blueprint-slideshow-link": url } } };
     const context = vm.createContext({ state, preview: false, getCurrentActivityIndex: () => 0,
         document: { getElementById: el }, window: { ActivityBlocks: B, KitWorksheetRender: { visibleLoginSites: () => [] } } });
-    vm.runInContext(source.slice(source.indexOf("    function updateActivityCompleteBar()"), source.indexOf("    function blockPath(")), context);
+    vm.runInContext(source.slice(source.indexOf("    function updateActivityCompleteBar()"), source.indexOf("    function blockPath(")) +
+        source.slice(source.indexOf("    function showDocumentVerification("), source.indexOf("    async function submitForReview(")), context);
     context.updateActivityCompleteBar();
     assert.equal(el("worksheet-activity-complete-btn").textContent, "Submit to Teacher");
-    state.submissions[0] = { documentKey: B.documentLinkKey(url) };
+    state.submissions[0] = { documentKey: B.documentLinkKey(url), submittedAt: "2026-10-01" };
+    context.updateActivityCompleteBar();
+    assert.equal(el("worksheet-activity-status-pill").textContent, "Submitted - share again needed");
+    context.showDocumentVerification({ feedback: { message: "Slideshow confirmed." } }, state.submissions[0]);
+    assert.match(el("worksheet-document-check-status").textContent, /Sharing has not been confirmed.*Share with teacher again.*Slideshow confirmed/);
+    state.submissions[0].sharedWithTeacher = true;
+    context.updateActivityCompleteBar();
+    assert.equal(el("worksheet-activity-status-pill").textContent, "Submitted - sharing confirmed");
     state.completedActivities[0] = "confirmed";
     context.updateActivityCompleteBar();
     assert.equal(el("worksheet-activity-complete-btn").textContent, "Share with teacher again");
@@ -830,10 +854,14 @@ test("Blueprint Mission requires the current slideshow submission and a teacher 
     assert.equal(submitted.data.sharedWithTeacher, true);
     assert.equal(f.shares[0].documentKey, "google-file:synthetic-first");
     assert.ok(submitted.data.submission.submittedAt);
+    assert.equal(submitted.data.submission.sharedWithTeacher, true);
+    assert.equal((await f.list()).data.kits[0].students["student@school.nz"][0].sharedWithTeacher, true);
     assert.equal(submitted.data.filing, null);
     assert.equal(f.filings.length, 0);
     assert.equal(f.notices[0].subject, "The Blueprint Mission");
     assert.equal((await f.submit(0)).status, 401);
+    assert.equal((await f.list()).data.kits[0].students["student@school.nz"][0].sharedWithTeacher, false,
+        "A failed sharing attempt must not leave a confirmed badge");
     assert.equal((await f.submit(0, { driveAccessToken: "student-token" })).data.submission.submittedAt, submitted.data.submission.submittedAt);
     assert.equal(f.notices.length, 1);
     const listed = (await f.list()).data.kits[0];
@@ -847,10 +875,17 @@ test("Blueprint Mission requires the current slideshow submission and a teacher 
     const retried = await f.submit(0, { driveAccessToken: "student-token" });
     assert.equal(retried.data.submission.submittedAt, submitted.data.submission.submittedAt);
     assert.equal(retried.data.verification.confirmed, true);
+    f.forgetSharingConfirmation(0);
+    assert.equal((await f.status(0)).data.submission.sharedWithTeacher, false, "Older submissions have no sharing receipt");
+    assert.equal((await f.list()).data.kits[0].students["student@school.nz"][0].sharedWithTeacher, false);
+    assert.equal((await f.submit(0, { driveAccessToken: "student-token" })).data.submission.sharedWithTeacher, true);
+    assert.equal((await f.status(0)).data.verification.confirmed, true, "Sharing again preserves the teacher tick");
     assert.equal(f.progress.completed, true);
     assert.equal(f.certificateEmails[0].studentEmail, "student@school.nz");
     f.progress.responses["0-blocks"] = { [blockId]: second };
     await f.sync();
+    assert.equal((await f.list()).data.kits[0].students["student@school.nz"][0].sharedWithTeacher, false,
+        "Sharing confirmation is tied to the current link");
     assert.equal(f.progress.completed, false);
     assert.equal((await f.approve(0, true, first)).status, 409);
     assert.equal((await f.approve(0, true, second)).status, 409);

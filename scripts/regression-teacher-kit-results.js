@@ -827,7 +827,7 @@ test("class review keeps whānau and timetable homerooms separate and combines f
 test("submissions list follows the class filters, links drawings and saves teacher Completed ticks", async () => {
     const reviewHtml = fs.readFileSync(path.join(__dirname, "..", "practical-skills", "teacher-results.html"), "utf8");
     assert.match(reviewHtml, /<select id="class-submission-status-filter" aria-describedby="class-submission-status-filter-help">/);
-    assert.match(reviewHtml, /<option value="saved">Saved - not submitted or sync needed<\/option>/);
+    assert.match(reviewHtml, /<option value="saved">Saved, sync needed or share again needed<\/option>/);
     assert.match(reviewHtml, /<option value="awaiting-completion">Submitted - awaiting teacher sign-off<\/option>/);
     function element() {
         return {
@@ -961,18 +961,28 @@ test("submissions list follows the class filters, links drawings and saves teach
         id: builder, activities: [{ index: 0, title: "The Blueprint Mission", submissionType: "slideshow" }],
         students: {
             "ana@school.nz": { 0: { url: slides, documentKey: "google-file:synthetic-slideshow", submittedAt: "2026-05-04T00:00:00Z", filed: false } },
-            "ben@school.nz": { 0: { url: slides, documentKey: "google-file:synthetic-slideshow", submittedAt: null, filed: false } }
+            "ben@school.nz": { 0: { url: slides, documentKey: "google-file:synthetic-slideshow", submittedAt: null, filed: false } },
+            "cara@school.nz": { 0: { url: slides, documentKey: "google-file:synthetic-slideshow", submittedAt: "2026-05-04T00:00:00Z", sharedWithTeacher: true } }
         }
     });
     await el("class-progress-refresh").events.click();
     el("class-kit-filter").value = builder;
     el("class-kit-filter").events.change();
     assert.equal(rows()[0].children[2].children[0].href, slides);
-    assert.match(rows()[0].children[2].children[1].textContent, /^Submitted to Teacher /);
+    assert.match(rows()[0].children[2].children[1].textContent, /^Submitted - share again needed /);
+    assert.equal(rows()[0].children[2].children[1].className, "submission-saved");
+    assert.match(rows()[2].children[2].children[1].textContent, /^Submitted - sharing confirmed /);
+    assert.equal(rows()[2].children[2].children[1].className, "submission-submitted");
     assert.equal(rows()[1].children[3].children[0].children[0].disabled, true, "A saved slideshow cannot be approved");
+    assert.equal(rows()[0].children[3].children[0].children[0].disabled, false, "Existing submitted slideshows remain reviewable");
+    el("class-submission-status-filter").value = "saved";
+    el("class-submission-status-filter").events.change();
+    assert.deepEqual(rows().map((row) => row.children[0].textContent), ["Ana", "Ben"]);
     el("class-submission-status-filter").value = "awaiting-completion";
     el("class-submission-status-filter").events.change();
-    assert.deepEqual(rows().map((row) => row.children[0].textContent), ["Ana"], "Slideshow review does not depend on Drive filing");
+    assert.deepEqual(rows().map((row) => row.children[0].textContent), ["Cara"], "Only sharing-confirmed slideshows await sign-off");
+    el("class-submission-status-filter").value = "";
+    el("class-submission-status-filter").events.change();
     const blueprintTick = rows()[0].children[3].children[0].children[0];
     blueprintTick.checked = true;
     await blueprintTick.events.change();

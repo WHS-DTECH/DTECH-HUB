@@ -122,13 +122,13 @@
           <div id="class-typing-table-host" class="class-progress-table-host" tabindex="0" role="region" aria-label="Typing kit weekly results table"></div>
         </section>
         <p>Drawing links: Saved - sync needed means the link is saved but filing is not confirmed. Submitted - synced means DTECH-HUB successfully filed the drawing in the student's DTECH folder. Completed is the separate teacher review tick. Syncing does not change Google sharing permissions.</p>
-        <p>Blueprint Mission: Submitted means the link was received; access is not checked continuously. If you cannot open it, ask the student to select Share with teacher again and allow Google Drive access, or ask the slideshow owner to share it with the DTECH Lead Teacher. The slideshow stays in its current location. Tick Confirmed after reviewing it, even if team details are unfinished. The mission auto-completes once the slideshow is confirmed and the student's own membership, building area and contribution are ready; other teammates do not block completion.</p>
+        <p>Blueprint Mission: Submitted - sharing confirmed means Google confirmed sharing with the DTECH Lead Teacher when the student submitted or shared again, not that access is checked continuously. Submitted - share again needed means sharing has not been confirmed, including for older submissions. Ask the student to select Share with teacher again and allow Google Drive access, or ask the slideshow owner to share it with the DTECH Lead Teacher. If you cannot open a sharing-confirmed link, ask the student to share again. The slideshow stays in its current location. Tick Confirmed after reviewing it, even if team details are unfinished. The mission auto-completes once the slideshow is confirmed and the student's own membership, building area and contribution are ready; other teammates do not block completion.</p>
         <p>Enter feedback beside a link and select Save feedback. The student sees it in the activity. Feedback is separate from teacher sign-off and is linked to the current submission; save or clear it before refreshing the page.</p>
         <div class="class-progress-filters">
           <label class="sites-field">Submission status
             <select id="class-submission-status-filter" aria-describedby="class-submission-status-filter-help">
               <option value="">All submissions</option>
-              <option value="saved">Saved - not submitted or sync needed</option>
+              <option value="saved">Saved, sync needed or share again needed</option>
               <option value="awaiting-completion">Submitted - awaiting teacher sign-off</option>
             </select>
           </label>
@@ -151,6 +151,6 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="../script.js?v=teacher-review-refresh-1"></script>
   <script src="./typing-week-labels.js?v=1"></script>
-  <script src="./teacher-results.js?v=30"></script>
+  <script src="./teacher-results.js?v=31"></script>
 </body>
 </html>

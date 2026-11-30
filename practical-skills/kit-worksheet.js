@@ -216,8 +216,8 @@
             window.ActivityBlocks.savedAnswers(activity, index, state.responses)[linkBlock.id]) : "";
         const submitted = !preview && Boolean(currentKey) && state.submissions?.[index]?.documentKey === currentKey;
         const filed = !blueprint && state.drawingFiling?.[currentKey]?.filed === true;
-        const received = blueprint ? submitted : filed;
-        const submissionStatus = blueprint ? (submitted ? "Awaiting teacher review" : "Saved - not submitted")
+        const received = blueprint ? submitted && state.submissions[index].sharedWithTeacher === true : filed;
+        const submissionStatus = blueprint ? (received ? "Submitted - sharing confirmed" : submitted ? "Submitted - share again needed" : "Saved - not submitted")
             : filed ? "Submitted - synced" : "Saved - sync needed";
         pill.textContent = completed ? autoBlocks && !teacherReview ? "Auto-Completed" : "Completed"
             : teacherReview && currentKey ? submissionStatus : "Not Completed";
@@ -299,9 +299,12 @@
         const when = (value) => new Date(value).toLocaleString("en-NZ");
         if (state.content?.activities?.[getCurrentActivityIndex()]?.documentCheck === "blueprint-slideshow-teacher-v1") {
             host.dataset.teacherComment = teacherComment;
-            host.textContent = (verification?.feedback?.message || (submission
-                ? `Submitted ${when(submission.submittedAt)}. Sharing is not checked continuously. If your teacher cannot open it, select Share with teacher again and allow Google Drive access.`
-                : "Paste your slideshow sharing link and select Submit to Teacher.")) +
+            const sharing = submission
+                ? submission.sharedWithTeacher === true
+                    ? `Submitted ${when(submission.submittedAt)}. Sharing is not checked continuously. If your teacher cannot open it, select Share with teacher again and allow Google Drive access.`
+                    : "Sharing has not been confirmed. Select Share with teacher again and allow Google Drive access."
+                : "Paste your slideshow sharing link and select Submit to Teacher.";
+            host.textContent = `${sharing}${verification?.feedback?.message ? ` ${verification.feedback.message}` : ""}` +
                 (teacherComment ? ` Teacher feedback: ${teacherComment}` : "");
             return;
         }
@@ -346,10 +349,21 @@
             return await queueProgressWrite(async () => {
                 if (getSignedInEmail() !== email || revision !== state.blockRevision) throw new Error("Your account or answers changed. Press Submit again.");
                 showStatusMessage(blueprint ? "Submitting your slideshow to your teacher..." : "Submitting your drawing to your teacher...");
-                const result = await loadJson(`${blockPath(index)}/submit`, {
-                    method: "POST", headers: withAuthHeaders({ "Content-Type": "application/json" }, true),
-                    body: JSON.stringify(driveAccessToken ? { driveAccessToken } : {})
-                });
+                let result;
+                try {
+                    result = await loadJson(`${blockPath(index)}/submit`, {
+                        method: "POST", headers: withAuthHeaders({ "Content-Type": "application/json" }, true),
+                        body: JSON.stringify(driveAccessToken ? { driveAccessToken } : {})
+                    });
+                } catch (error) {
+                    if (blueprint && getSignedInEmail() === email && revision === state.blockRevision && state.submissions[index]) {
+                        state.submissions[index].sharedWithTeacher = false;
+                        updateActivityCompleteBar();
+                        const comment = document.getElementById("worksheet-document-check-status")?.dataset.teacherComment || "";
+                        showDocumentVerification(null, state.submissions[index], comment);
+                    }
+                    throw error;
+                }
                 if (getSignedInEmail() !== email || revision !== state.blockRevision) return result;
                 state.submissions[index] = result.submission;
                 if (result.filing?.documentKey) state.drawingFiling[result.filing.documentKey] = result.filing;
