@@ -216,8 +216,10 @@
             window.ActivityBlocks.savedAnswers(activity, index, state.responses)[linkBlock.id]) : "";
         const submitted = !preview && Boolean(currentKey) && state.submissions?.[index]?.documentKey === currentKey;
         const filed = !blueprint && state.drawingFiling?.[currentKey]?.filed === true;
-        const received = blueprint ? submitted && state.submissions[index].sharedWithTeacher === true : filed;
-        const submissionStatus = blueprint ? (received ? "Submitted - sharing confirmed" : submitted ? "Submitted - share again needed" : "Saved - not submitted")
+        const received = blueprint ? submitted && (state.submissions[index].sharedWithTeacher === true ||
+            state.submissions[index].reviewedAfterSharingAttempt === true) : filed;
+        const submissionStatus = blueprint ? (submitted && state.submissions[index].sharedWithTeacher === true ? "Submitted - sharing confirmed"
+            : received ? "Reviewed - teacher confirmed" : submitted ? "Submitted - share again needed" : "Saved - not submitted")
             : filed ? "Submitted - synced" : "Saved - sync needed";
         pill.textContent = completed ? autoBlocks && !teacherReview ? "Auto-Completed" : "Completed"
             : teacherReview && currentKey ? submissionStatus : "Not Completed";
@@ -302,7 +304,9 @@
             const sharing = submission
                 ? submission.sharedWithTeacher === true
                     ? `Submitted ${when(submission.submittedAt)}. Sharing is not checked continuously. If your teacher cannot open it, select Share with teacher again and allow Google Drive access.`
-                    : "Sharing has not been confirmed. Select Share with teacher again and allow Google Drive access."
+                    : submission.reviewedAfterSharingAttempt === true
+                        ? "Your teacher reviewed this slideshow. If your teacher cannot open it now, select Share with teacher again and allow Google Drive access."
+                        : "Sharing has not been confirmed. Select Share with teacher again and allow Google Drive access."
                 : "Paste your slideshow sharing link and select Submit to Teacher.";
             host.textContent = `${sharing}${verification?.feedback?.message ? ` ${verification.feedback.message}` : ""}` +
                 (teacherComment ? ` Teacher feedback: ${teacherComment}` : "");
@@ -358,6 +362,7 @@
                 } catch (error) {
                     if (blueprint && getSignedInEmail() === email && revision === state.blockRevision && state.submissions[index]) {
                         state.submissions[index].sharedWithTeacher = false;
+                        state.submissions[index].reviewedAfterSharingAttempt = false;
                         updateActivityCompleteBar();
                         const comment = document.getElementById("worksheet-document-check-status")?.dataset.teacherComment || "";
                         showDocumentVerification(null, state.submissions[index], comment);

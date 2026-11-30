@@ -223,8 +223,14 @@
             if (!response.ok) throw new Error(saved.error || `Could not save ${signOff} (${response.status}).`);
             if (classData !== data) return;
             entry.completed = saved.verification?.passed === true;
-            if (slideshow) entry.confirmed = saved.verification?.confirmed === true;
-            if (slideshow && !checked) entry.submittedAt = null;
+            if (slideshow) {
+                entry.confirmed = saved.verification?.confirmed === true;
+                entry.reviewedAfterSharingAttempt = entry.confirmed;
+            }
+            if (slideshow && !checked) {
+                entry.submittedAt = null;
+                entry.sharedWithTeacher = false;
+            }
             submissionStatus.textContent = slideshow
                 ? `${entry.confirmed ? "Slideshow confirmed" : "Slideshow confirmation removed"} for ${student.name} - ${activity.title}. ${entry.completed
                     ? "The Blueprint Mission requirements are complete." : entry.confirmed
@@ -289,7 +295,8 @@
                 kit.activities.some((activity) => {
                     const entry = kit.students?.[String(student.email || "").toLowerCase()]?.[activity.index];
                     if (!entry?.url) return false;
-                    const received = activity.submissionType === "slideshow" ? entry.sharedWithTeacher === true : entry.filed === true;
+                    const received = activity.submissionType === "slideshow"
+                        ? Boolean(entry.submittedAt) && (entry.sharedWithTeacher === true || entry.reviewedAfterSharingAttempt === true) : entry.filed === true;
                     if (selectedSubmissionStatus === "saved") return !received;
                     if (selectedSubmissionStatus === "awaiting-completion") return received &&
                         (activity.submissionType === "slideshow" ? entry.confirmed !== true : entry.completed !== true);
@@ -315,14 +322,15 @@
                 for (const activity of kit.activities) {
                     const entry = kit.students?.[String(student.email || "").toLowerCase()]?.[activity.index];
                     const slideshow = activity.submissionType === "slideshow";
-                    const received = slideshow ? entry?.sharedWithTeacher === true : entry?.filed === true;
+                    const received = slideshow ? Boolean(entry?.submittedAt) && (entry?.sharedWithTeacher === true || entry?.reviewedAfterSharingAttempt === true) : entry?.filed === true;
                     const linkCell = node("td", undefined, row);
                     if (entry?.url) {
                         const link = node("a", `Open ${activity.title}`, linkCell);
                         link.href = entry.url;
                         link.target = "_blank";
                         link.rel = "noopener noreferrer";
-                        const state = slideshow ? (received ? "Submitted - sharing confirmed" : entry.submittedAt ? "Submitted - share again needed" : "Saved - not submitted")
+                        const state = slideshow ? (received && entry.sharedWithTeacher ? "Submitted - sharing confirmed" : received && entry.reviewedAfterSharingAttempt
+                            ? "Reviewed - teacher confirmed" : entry.submittedAt ? "Submitted - share again needed" : "Saved - not submitted")
                             : (received ? "Submitted - synced" : "Saved - sync needed");
                         node("div", `${state}${entry.submittedAt ? ` ${date(entry.submittedAt)}` : ""}`, linkCell,
                             received ? "submission-submitted" : "submission-saved");

@@ -975,6 +975,17 @@ test("submissions list follows the class filters, links drawings and saves teach
     assert.equal(rows()[2].children[2].children[1].className, "submission-submitted");
     assert.equal(rows()[1].children[3].children[0].children[0].disabled, true, "A saved slideshow cannot be approved");
     assert.equal(rows()[0].children[3].children[0].children[0].disabled, false, "Existing submitted slideshows remain reviewable");
+    const legacy = submissions.kits[1].students["ana@school.nz"][0];
+    legacy.confirmed = true;
+    legacy.reviewedAfterSharingAttempt = true;
+    el("class-homeroom-filter").events.change();
+    assert.match(rows()[0].children[2].children[1].textContent, /^Reviewed - teacher confirmed /);
+    assert.equal(rows()[0].children[2].children[1].className, "submission-submitted");
+    legacy.reviewedAfterSharingAttempt = false;
+    el("class-homeroom-filter").events.change();
+    assert.equal(rows()[0].children[2].children[1].className, "submission-saved",
+        "A later failed sharing attempt remains orange despite an older review");
+    legacy.confirmed = false;
     el("class-submission-status-filter").value = "saved";
     el("class-submission-status-filter").events.change();
     assert.deepEqual(rows().map((row) => row.children[0].textContent), ["Ana", "Ben"]);
@@ -989,6 +1000,12 @@ test("submissions list follows the class filters, links drawings and saves teach
     assert.deepEqual(puts.at(-1), { url: `/api/admin/kit-document-review/${builder}/0`,
         body: { email: "ana@school.nz", documentKey: "google-file:synthetic-slideshow", approved: true } });
     assert.match(el("submission-status").textContent, /Slideshow confirmed for Ana - The Blueprint Mission/);
+    assert.match(rows()[0].children[2].children[1].textContent, /^Reviewed - teacher confirmed /);
+    const removeBlueprintTick = rows()[0].children[3].children[0].children[0];
+    removeBlueprintTick.checked = false;
+    await removeBlueprintTick.events.change();
+    assert.equal(rows()[0].children[2].children[1].textContent, "Saved - not submitted");
+    assert.equal(rows()[0].children[2].children[1].className, "submission-saved");
 });
 
 test("read-only review suppresses the shared sidebar's mutating progress fetch", async () => {

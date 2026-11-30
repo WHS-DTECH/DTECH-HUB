@@ -261,7 +261,10 @@ async function fixture(t, { kitId = "kit-google-drawings", content = base(), blu
         }
         if (sql.startsWith("UPDATE practical_skills_submissions SET teacher_shared_document_key")) {
             const row = submissions.get(subKey(params));
-            if (row?.document_key === params[3]) row.teacher_shared_document_key = sql.includes("= NULL") ? null : params[3];
+            if (row?.document_key === params[3]) {
+                row.teacher_shared_document_key = sql.includes("= NULL") ? null : params[3];
+                if (sql.includes("teacher_share_attempted_at = NOW()")) row.teacher_share_attempted_at = new Date().toISOString();
+            }
             return { rows: [] };
         }
         if (sql.startsWith("SELECT to_regclass")) return { rows: [{ checks_table: tables ? "c" : null, submissions_table: tables ? "s" : null }] };
@@ -290,7 +293,7 @@ async function fixture(t, { kitId = "kit-google-drawings", content = base(), blu
             const [student_email, kit_id, activity_index, document_key, url] = params;
             const old = submissions.get(subKey(params));
             submissions.set(subKey(params), { ...old, student_email, kit_id, activity_index, document_key, url,
-                teacher_shared_document_key: null, submitted_at: new Date().toISOString() });
+                teacher_shared_document_key: null, teacher_share_attempted_at: null, submitted_at: new Date().toISOString() });
             return { rows: [] };
         }
         if (sql.startsWith("UPDATE practical_skills_submissions")) { submissions.get(subKey(params)).notified_document_key = params[3]; return { rows: [] }; }
@@ -371,7 +374,13 @@ async function fixture(t, { kitId = "kit-google-drawings", content = base(), blu
         kit, progress, sync, request, notices, certificateEmails, filings, shares, verification, failEmail: (value) => { emailFails = value; },
         failFiling: (value) => { fileFails = value; },
         filingReason: (value) => { fileReason = value; },
-        forgetSharingConfirmation: (index) => { submissions.get(subKey([email, kitId, index])).teacher_shared_document_key = null; },
+        forgetSharingConfirmation: (index) => {
+            const row = submissions.get(subKey([email, kitId, index]));
+            row.teacher_shared_document_key = null;
+            row.teacher_share_attempted_at = null;
+        },
+        setReviewDate: (value) => { for (const check of checks.values()) check.checked_at = value; },
+        setShareAttemptDate: (index, value) => { submissions.get(subKey([email, kitId, index])).teacher_share_attempted_at = value; },
         legacyFiled: (index) => {
             const document_key = B.documentLinkKey(link(index));
             filedDrawings.set(`${email}|${document_key}`, { student_email: email, document_key, synced: false, reason: null });
@@ -658,6 +667,13 @@ test("submitted and completed Blueprint slideshows remain shareable", () => {
     assert.equal(el("worksheet-activity-status-pill").textContent, "Submitted - share again needed");
     context.showDocumentVerification({ feedback: { message: "Slideshow confirmed." } }, state.submissions[0]);
     assert.match(el("worksheet-document-check-status").textContent, /Sharing has not been confirmed.*Share with teacher again.*Slideshow confirmed/);
+    state.submissions[0].reviewedAfterSharingAttempt = true;
+    context.updateActivityCompleteBar();
+    assert.equal(el("worksheet-activity-status-pill").textContent, "Reviewed - teacher confirmed");
+    context.showDocumentVerification({ feedback: { message: "Slideshow confirmed." } }, state.submissions[0]);
+    assert.match(el("worksheet-document-check-status").textContent, /Your teacher reviewed this slideshow/);
+    assert.doesNotMatch(el("worksheet-document-check-status").textContent, /Sharing has not been confirmed/);
+    state.submissions[0].reviewedAfterSharingAttempt = false;
     state.submissions[0].sharedWithTeacher = true;
     context.updateActivityCompleteBar();
     assert.equal(el("worksheet-activity-status-pill").textContent, "Submitted - sharing confirmed");
@@ -877,7 +893,15 @@ test("Blueprint Mission requires the current slideshow submission and a teacher 
     assert.equal(retried.data.verification.confirmed, true);
     f.forgetSharingConfirmation(0);
     assert.equal((await f.status(0)).data.submission.sharedWithTeacher, false, "Older submissions have no sharing receipt");
-    assert.equal((await f.list()).data.kits[0].students["student@school.nz"][0].sharedWithTeacher, false);
+    assert.equal((await f.status(0)).data.submission.reviewedAfterSharingAttempt, true, "Existing teacher review is retained");
+    assert.equal((await f.list()).data.kits[0].students["student@school.nz"][0].reviewedAfterSharingAttempt, true);
+    assert.equal((await f.submit(0)).status, 401);
+    f.setShareAttemptDate(0, "2098-01-01T00:00:00Z");
+    assert.equal((await f.list()).data.kits[0].students["student@school.nz"][0].reviewedAfterSharingAttempt, false,
+        "A failed later sharing attempt supersedes an older review");
+    assert.equal((await f.status(0)).data.submission.reviewedAfterSharingAttempt, false);
+    f.setReviewDate("2099-01-01T00:00:00Z");
+    assert.equal((await f.status(0)).data.submission.reviewedAfterSharingAttempt, true, "A new review can confirm the link again");
     assert.equal((await f.submit(0, { driveAccessToken: "student-token" })).data.submission.sharedWithTeacher, true);
     assert.equal((await f.status(0)).data.verification.confirmed, true, "Sharing again preserves the teacher tick");
     assert.equal(f.progress.completed, true);
