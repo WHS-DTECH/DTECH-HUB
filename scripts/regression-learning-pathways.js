@@ -300,7 +300,8 @@ async function main() {
     const year9Strands = allStrands.filter((card) => card.id.startsWith("year-9-"));
     const strands = allStrands.filter((card) => !year9Strands.includes(card));
     const units = seed.filter((card) => card.cardType === "unit");
-    const lessons = seed.filter((card) => card.cardType === "lesson");
+    const lessons = seed.filter((card) => card.cardType === "lesson" && card.unit === "binary-and-data");
+    const projectLessonCards = seed.filter((card) => card.cardType === "lesson" && card.unit === "project-management");
     const activities = seed.filter((card) => card.cardType === "activity");
     const plusActivities = (cards) => normalizeCards([...cards, ...activities.filter((activity) =>
         !["activity-representing-images", "activity-trello-status", "activity-recover-google-docs-version", "activity-backup-and-recovery", "activity-test-files-folders-kit"].includes(activity.id) && !cards.some((card) => card.id === activity.id))]);
@@ -347,6 +348,8 @@ async function main() {
         "MiddleDTECH", "/learning-pathways/project-management.html"]);
     assert.equal(fs.existsSync(path.join(root, "learning-pathways/project-management.html")), true,
         "The MiddleDTECH Project Management unit links to its plan");
+    assert.deepEqual(projectLessonCards.map((card) => [card.id, card.sequence]), [
+        ["lesson-project-management-trello", 1], ["lesson-project-management-backups", 3]]);
     const unitPlan = fs.readFileSync(path.join(root, "learning-pathways/binary-and-data.html"), "utf8");
     const unitPlanIds = [...unitPlan.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(unitPlanIds).size, unitPlanIds.length, "Unit Plan IDs are unique");
@@ -876,11 +879,12 @@ async function main() {
     let testVersion25 = false;
     let testVersion26 = false;
     let testVersion27 = false;
+    let testVersion28 = false;
     const pool = { query: async (sql, params) => {
         assert.match(sql, /learning_pathways_library_store/, "Never writes the Licence Library table");
         if (sql.includes("INSERT INTO") && (stored === null || !sql.includes("DO NOTHING"))) {
             stored = JSON.parse(params[0]);
-            seedVersion = 27;
+            seedVersion = 28;
         }
         if (sql.includes("seed_version < 1") && seedVersion < 1) {
             const starters = JSON.parse(params[0]);
@@ -1096,6 +1100,15 @@ async function main() {
                 stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
             }
             seedVersion = 27;
+        }
+        if (sql.includes("seed_version < 28") && seedVersion < 28 && testVersion28) {
+            assert.match(sql, /'project-management'[\s\S]*'unit'/);
+            const added = JSON.parse(params[0]);
+            assert.deepEqual(added.map((card) => card.id), projectLessonCards.map((card) => card.id));
+            if (stored.some((card) => card.id === "project-management" && card.cardType === "unit")) {
+                stored = [...stored, ...added.filter((card) => !stored.some((old) => old.id === card.id))];
+            }
+            seedVersion = 28;
         }
         return { rows: sql.startsWith("SELECT") && stored !== null ? [{ cards: stored }] : [] };
     } };
@@ -1487,6 +1500,23 @@ async function main() {
         seedVersion = 27;
         assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample, projectManagementParent]));
         testVersion27 = false;
+        testVersion28 = true;
+        stored = [sample, projectManagementParent];
+        seedVersion = 27;
+        const parentsPublished = await (await fetch(`${base}/learning-pathways/library.json`)).json();
+        assert.deepEqual(parentsPublished, normalizeCards([sample, projectManagementParent, ...projectLessonCards]));
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), parentsPublished);
+        stored = [projectManagementParent, { ...projectLessonCards[0], title: "Custom lesson" }];
+        seedVersion = 27;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(),
+            normalizeCards([projectManagementParent, { ...projectLessonCards[0], title: "Custom lesson" }, projectLessonCards[1]]));
+        stored = [sample];
+        seedVersion = 27;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([sample]));
+        stored = [projectManagementParent];
+        seedVersion = 28;
+        assert.deepEqual(await (await fetch(`${base}/learning-pathways/library.json`)).json(), normalizeCards([projectManagementParent]));
+        testVersion28 = false;
         const blankPiano = { ...lessons[0], href: "", title: "Edited piano" };
         stored = [sample, blankPiano];
         seedVersion = 9;

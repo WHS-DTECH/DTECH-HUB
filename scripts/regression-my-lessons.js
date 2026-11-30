@@ -47,7 +47,7 @@ test("My Lessons renders current Unit names and direct activity links, including
     await context.loadMyLessons();
     const sections = elements["#my-lessons-units"].children;
     assert.deepEqual(sections.map((section) => section.children[0].textContent),
-        ["Binary & Data", "Infrastructure & Networking"]);
+        ["Binary & Data", "Infrastructure & Networking", "Project Management"]);
     const links = sections[0].children[1].children.map((item) => item.children[0]);
     assert.deepEqual(links.map((link) => link.children[0].textContent),
         ["Theory Notes - Number System", "Build Your Binary Piano", "Encoding Binary", "Decoding Binary", "Representing Images"]);
@@ -60,6 +60,8 @@ test("My Lessons renders current Unit names and direct activity links, including
     ]);
     assert.equal(links[2].children[1].textContent, "Lesson 2: Encoding Binary");
     assert.equal(sections[1].children[1].textContent, "No lesson activities published yet.");
+    assert.deepEqual(sections[2].children[1].children.map((item) => item.children[0].children[0].textContent),
+        ["TODO, DOING or DONE?", "Recover an Earlier Version in Google Docs", "Test the Files & Folders Kit", "Setup backup"]);
     assert.equal(elements["#my-lessons-status"].hidden, true);
     assert.equal(elements["#my-lessons-retry"].hidden, true);
     state.signedIn = true;
@@ -90,7 +92,7 @@ test("Published hierarchy determines order and visibility without copying Unit t
         { id: "lup", title: "Hidden lesson", cardType: "lesson", status: "active", unit: "up" },
         { id: "under-draft-unit", title: "Hidden Unit activity", cardType: "activity", status: "active", lesson: "lup", href: "/learning-pathways/hidden.html" }
     ];
-    const groups = context.getMyLessonsGroups(cards);
+    const { groups } = context.getMyLessonsGroups(cards);
     assert.equal(groups.length, 1);
     assert.equal(groups[0].unit.title, "Renamed Unit");
     assert.deepEqual(Array.from(groups[0].activities, ({ activity }) => activity.id), ["first", "second", "later"]);
@@ -107,8 +109,7 @@ test("Invalid data and unsafe links show errors; Retry recovers and stale reques
         ...["javascript:alert(1)", "//example.test/activity.html", "/learning-pathways/\\example.test/a.html",
             "/learning-pathways/../index.html"].map((href) => ({
             ok: true, json: async () => library.map((card) => card.cardType === "activity" ? { ...card, href } : card)
-        })),
-        { ok: true, json: async () => library.map((card) => card.cardType === "activity" ? { ...card, lesson: "missing" } : card) }
+        }))
     ]) {
         state.response = response;
         await context.loadMyLessons();
@@ -127,12 +128,24 @@ test("Invalid data and unsafe links show errors; Retry recovers and stale reques
     await new Promise((resolve) => setImmediate(resolve));
     finishOld([]);
     await old;
-    assert.equal(elements["#my-lessons-units"].children.length, 2, "Earlier responses do not replace Retry results");
+    assert.equal(elements["#my-lessons-units"].children.length, 3, "Earlier responses do not replace Retry results");
     assert.equal(elements["#my-lessons-retry"].hidden, true);
     state.response = { ok: true, json: async () => [] };
     await context.loadMyLessons();
     assert.equal(elements["#my-lessons-status"].textContent, "No Units have been published yet.");
     assert.equal(elements["#my-lessons-status"].hidden, false);
+});
+
+test("A missing parent does not hide other lessons and reports the affected activity", async () => {
+    const { context, elements, state, errors } = setup();
+    state.response = { ok: true, json: async () => library.filter((card) => card.id !== "lesson-project-management-trello") };
+    await context.loadMyLessons();
+    assert.equal(elements["#my-lessons-units"].hidden, false);
+    assert.equal(elements["#my-lessons-units"].children[0].children[1].children.length, 5);
+    assert.equal(elements["#my-lessons-units"].children[2].children[1].children.length, 3);
+    assert.match(elements["#my-lessons-status"].textContent, /Some activities could not be shown/);
+    assert.equal(elements["#my-lessons-status"].hidden, false);
+    assert.ok(errors.some((args) => Array.isArray(args[1]) && args[1].includes("TODO, DOING or DONE?")));
 });
 
 test("Pathways dropdown follows course visibility and closes when hidden", () => {

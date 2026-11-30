@@ -361,5 +361,31 @@
     "sequence": 3,
     "href": "/learning-pathways/activity-backup-and-recovery.html",
     "visual": { "icon": "BR" }
+  },
+  {
+    "id": "lesson-project-management-trello",
+    "title": "Trello",
+    "summary": "Use Trello to organise tasks and record progress.",
+    "yearLevel": "MiddleDTECH",
+    "area": "Project Management",
+    "status": "active",
+    "cardType": "lesson",
+    "unit": "project-management",
+    "sequence": 1,
+    "href": "/learning-pathways/lesson-project-management-trello.html",
+    "visual": { "icon": "L1" }
+  },
+  {
+    "id": "lesson-project-management-backups",
+    "title": "Backing Up with OneDrive and Google Drive",
+    "summary": "Investigate version history, test a kit, and set up cloud backup.",
+    "yearLevel": "MiddleDTECH",
+    "area": "Project Management",
+    "status": "active",
+    "cardType": "lesson",
+    "unit": "project-management",
+    "sequence": 3,
+    "href": "/learning-pathways/lesson-project-management-backups.html",
+    "visual": { "icon": "L3" }
   }
 ]

@@ -15,12 +15,14 @@ function getMyLessonsGroups(cards) {
     const units = cards.filter((card) => card.cardType === "unit" && card.status === "active")
         .sort((left, right) => left.title.localeCompare(right.title));
     const groups = new Map(units.map((unit) => [unit.id, { unit, activities: [] }]));
+    const invalidParents = [];
     for (const activity of cards) {
         if (activity.cardType !== "activity" || activity.status !== "active" || !activity.href) continue;
         const lesson = byId.get(activity.lesson);
         const unit = byId.get(lesson?.unit);
         if (lesson?.cardType !== "lesson" || unit?.cardType !== "unit") {
-            throw new Error(`"${activity.title}" needs a valid parent Lesson and Unit.`);
+            invalidParents.push(activity.title);
+            continue;
         }
         if (lesson.status !== "active" || unit.status !== "active") continue;
         if (typeof activity.href !== "string" || !activity.href.startsWith("/")
@@ -40,7 +42,7 @@ function getMyLessonsGroups(cards) {
             || sequence(left.activity) - sequence(right.activity)
             || left.activity.title.localeCompare(right.activity.title));
     }
-    return [...groups.values()];
+    return { groups: [...groups.values()], invalidParents };
 }
 
 function renderMyLessonsIdentity() {
@@ -61,7 +63,7 @@ async function loadMyLessons() {
     try {
         const response = await fetch("/learning-pathways/library.json", { cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const groups = getMyLessonsGroups(await response.json());
+        const { groups, invalidParents } = getMyLessonsGroups(await response.json());
         if (request !== myLessonsRequest) return;
         for (const { unit, activities } of groups) {
             const section = document.createElement("section");
@@ -108,8 +110,13 @@ async function loadMyLessons() {
             myLessonsUnits.append(section);
         }
         myLessonsUnits.hidden = false;
-        myLessonsStatus.textContent = groups.length ? "" : "No Units have been published yet.";
-        myLessonsStatus.hidden = groups.length > 0;
+        if (invalidParents.length) {
+            console.error("My Lessons activities have missing or invalid parent Lessons or Units:", invalidParents);
+            myLessonsStatus.textContent = "Some activities could not be shown because their Lesson or Unit is missing. Please tell your teacher.";
+        } else {
+            myLessonsStatus.textContent = groups.length ? "" : "No Units have been published yet.";
+        }
+        myLessonsStatus.hidden = groups.length > 0 && !invalidParents.length;
     } catch (error) {
         if (request !== myLessonsRequest) return;
         console.error("Could not load My Lessons", error);

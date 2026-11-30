@@ -143,6 +143,9 @@ restoring later deletions. The Unit links to `project-management.html`.
 `lesson-project-management-backups.html` are the teacher pages for Lessons 1
 and 3. Their unit sequence tiles link to the pages and no longer show Planned;
 other lessons stay Planned until their teacher pages exist.
+Migration v28 adds the Lesson 1 and Lesson 3 library parents when the unit
+exists, preserving edits and later deletions. My Lessons shows valid activities
+and warns if other activity parents are missing.
 Lesson 1 links separately to the repeatable setup guide
 `practical-skills/trello-licence-kit.html` and the interactive
 `activity-trello-status.html`. The guide is a standalone Licence Kit Library
