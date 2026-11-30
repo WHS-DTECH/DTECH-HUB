@@ -7,6 +7,60 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { createKitPublication } = require("../practical-skills/kit-publication");
 const { createMinecraftPrerequisite } = require("../practical-skills/minecraft-prerequisite");
+const { KIT_ID: VR_KIT_ID, KIT_CONTENT: VR_KIT_CONTENT, createVirtualRealityKitSeed } = require("../practical-skills/virtual-reality-setup");
+const ActivityBlocks = require("../practical-skills/activity-blocks");
+
+test("Virtual Reality Setup seeds once without replacing teacher edits or deleted kits", async () => {
+    let stored, cards = [], attempts = 0, fail = true;
+    const registered = [];
+    const deps = {
+        hasDatabase: true, memoryContent: new Map(),
+        ensureSchema: async () => {},
+        pool: { query: async (sql, params) => {
+            if (sql.startsWith("INSERT")) {
+                attempts++;
+                if (fail) throw new Error("Database unavailable");
+                if (!stored) stored = JSON.parse(params[1]);
+                return { rows: [] };
+            }
+            assert.match(sql, /^SELECT content/);
+            return { rows: stored ? [{ content: stored }] : [] };
+        } },
+        registerKit: (id) => registered.push(id),
+        readLibrary: async () => cards,
+        syncLibrary: async (id, content) => { cards.push({ id, title: content.identity.name }); }
+    };
+    const seed = createVirtualRealityKitSeed(deps);
+    await assert.rejects(seed(), /Database unavailable/);
+    fail = false;
+    await Promise.all([seed(), seed()]);
+    assert.equal(attempts, 2, "Retries after failure and combines concurrent initialization");
+    assert.equal(stored.publicationLive, false);
+    assert.equal(stored.worksheets.length, 2);
+    assert.match(stored.worksheets[1].activity, /To be confirmed/);
+    for (const activity of stored.activities) ActivityBlocks.validate(activity);
+    assert.match(JSON.stringify(stored.activities[0]), /Meta Horizon Link/);
+    assert.match(JSON.stringify(stored.activities[0]), /ask Miss Pringle/i);
+    assert.match(stored.activities[0].blocks[1].text, /vanessapringle@westlandhigh\.school\.nz/);
+    assert.match(stored.activities[0].blocks[1].text, /code/);
+    const view = vm.createContext({ window: { ActivityBlocks } });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "practical-skills", "activity-block-view.js"), "utf8"), view);
+    const markup = view.window.ActivityBlockView.markup(stored.activities[0].blocks, {}, true);
+    assert.match(markup, /Meta Horizon Link/);
+    assert.match(markup, /vanessapringle@westlandhigh\.school\.nz/);
+    assert.match(markup, /Miss Pringle/);
+    assert.deepEqual(registered, [VR_KIT_ID]);
+    assert.equal(cards[0].id, VR_KIT_ID);
+    stored.activities[0].title = "Teacher-edited title";
+    await createVirtualRealityKitSeed(deps)();
+    assert.equal(stored.activities[0].title, "Teacher-edited title");
+    assert.equal(cards.length, 1, "Existing cards are not overwritten or duplicated");
+    stored.deletedAt = "2026-12-01";
+    cards = [];
+    await createVirtualRealityKitSeed(deps)();
+    assert.equal(stored.deletedAt, "2026-12-01");
+    assert.deepEqual(cards, [], "A deleted kit is not restored to the library");
+});
 
 test("Minecraft prerequisite locks Builder and pauses only students with a saved Blueprint slideshow", async (t) => {
     const builder = "kit-minecraft-builder-kit";
@@ -117,6 +171,20 @@ async function fixture(t) {
             method, headers: { "Content-Type": "application/json", ...(admin ? { "x-admin": "yes" } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined
         }) };
 }
+
+test("Virtual Reality Setup is previewable by teachers but unavailable to students until published", async (t) => {
+    const f = await fixture(t);
+    f.saved.push({ kit_id: VR_KIT_ID, content: structuredClone(VR_KIT_CONTENT) });
+    const teacher = await f.service.visibleKits({ headers: { "x-admin": "yes" } }, { includePreviews: true });
+    assert.equal(teacher.find((kit) => kit.id === VR_KIT_ID).live, false);
+    const student = await f.service.visibleKits({ headers: { "x-verified-email": "student@school.nz" } });
+    assert.equal(student.some((kit) => kit.id === VR_KIT_ID), false);
+    const path = `/api/practical-skills/kit-content/${VR_KIT_ID}?preview=1`;
+    assert.equal((await f.call(path)).status, 200);
+    assert.equal((await f.call(path, "GET", undefined, false, { "x-verified-email": "student@school.nz" })).status, 403);
+    assert.equal((await f.call(`/api/practical-skills/progress/${VR_KIT_ID}`, "POST", {}, false,
+        { "x-verified-email": "student@school.nz" })).status, 403);
+});
 
 test("Unity category is available from the saved catalogue before opening the worksheet", async (t) => {
     const f = await fixture(t);
@@ -348,6 +416,30 @@ test("actual Express middleware loads custom kits on cold direct student and adm
         assert.equal((await response.json()).customKitVisible, true, route);
         assert.equal(response.headers.get("cache-control"), "private, no-store");
     }
+});
+
+test("Virtual Reality seed runs before kit discovery and direct preview, without blocking unrelated kits", async (t) => {
+    const source = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+    const start = source.indexOf("app.use([", source.indexOf("const ensureVirtualRealityKit ="));
+    const end = source.indexOf('\napp.use(["/api/practical-skills", "/api/admin/practical-skills"]', start);
+    assert.ok(start >= 0 && end > start);
+    const app = express();
+    let calls = 0;
+    vm.runInContext(source.slice(start, end), vm.createContext({ app, console,
+        ensureVirtualRealityKit: async () => { calls++; } }));
+    app.use((_req, res) => res.sendStatus(204));
+    const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+    t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    for (const route of ["/api/practical-skills/my-progress", "/api/admin/kit-publication",
+        `/api/practical-skills/kit-content/${VR_KIT_ID}?preview=1`, "/practical-skills/library.json"]) {
+        const before = calls;
+        assert.equal((await fetch(base + route)).status, 204);
+        assert.equal(calls, before + 1, route);
+    }
+    const before = calls;
+    assert.equal((await fetch(`${base}/api/practical-skills/kit-content/kit-login`)).status, 204);
+    assert.equal(calls, before);
 });
 
 test("revocation requires verified teacher access and the exact selected completion, and preserves work", async (t) => {

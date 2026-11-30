@@ -6306,6 +6306,24 @@ const minecraftPrerequisite = createMinecraftPrerequisite({
 });
 minecraftPrerequisite.register(app);
 app.use(minecraftPrerequisite.gate);
+const ensureVirtualRealityKit = require("./practical-skills/virtual-reality-setup").createVirtualRealityKitSeed({
+  hasDatabase, pool, ensureSchema: ensurePracticalSkillsKitContentSchema, memoryContent: memoryPracticalSkillsKitContent,
+  registerKit: registerCustomPracticalSkillsKit, readLibrary: readPracticalSkillsLibraryFile, syncLibrary: syncPracticalSkillsKitLibraryCard
+});
+app.use([
+  "/api/practical-skills/my-progress", "/api/practical-skills/library", "/api/admin/practical-skills/library",
+  "/api/admin/practical-skills/kits", "/api/admin/kit-publication", "/practical-skills/library.json",
+  "/api/practical-skills/kit-content/kit-virtual-reality-setup", "/api/practical-skills/progress/kit-virtual-reality-setup",
+  "/api/practical-skills/blocks/kit-virtual-reality-setup", "/api/admin/practical-skills/kit-content/kit-virtual-reality-setup"
+], async (_req, res, next) => {
+  try {
+    await ensureVirtualRealityKit();
+    next();
+  } catch (error) {
+    console.error("[virtual-reality-kit] Could not initialise kit:", error.message);
+    res.status(503).json({ error: "Virtual Reality Setup kit could not be loaded. Please retry." });
+  }
+});
 app.use(["/api/practical-skills", "/api/admin/practical-skills"], async (_req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   try {

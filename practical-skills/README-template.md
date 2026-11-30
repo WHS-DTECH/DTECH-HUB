@@ -4,6 +4,14 @@
 
 Minecraft Builder Kit requires a completed Minecraft Player Kit for students, in addition to the normal kit publication and course rules. If a student's saved Blueprint Mission work already contains a slideshow share link, the signed-in Hub directs them to My Licence and leaves Player Kit available while pausing other signed-in activities. Completing Player Kit removes both restrictions. The check uses the link saved in the Hub, not Google Drive sharing permissions. Staff are exempt from the prerequisite; keep Player Kit Live so students can finish it. Module Template
 
+## Virtual Reality Setup Licence Kit
+
+The Virtual Reality Setup kit starts **Not Live**, with Activity 1 covering
+Meta Horizon Link sign-in and Activity 2 marked as to be confirmed. Teachers
+can preview and edit it from My Licence; finish the remaining activity before
+making it Live. The teacher provides the sign-in code separately. The initial
+kit is seeded without overwriting later edits or restoring a deleted kit.
+
 This folder is the reusable Practical Skills module for HUB sites.
 
 ## Folder Structure
