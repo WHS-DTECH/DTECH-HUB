@@ -8,6 +8,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { DEFAULT_START_DATE, WEEK_COUNT, PERIOD_COUNT, withTypingKitCard, isMonday, addDays, parseTypingResult, certificateUnlockDate, typingCertificateEligible, registerTypingKit } = require("../practical-skills/typing-kit-store");
 const typingWeekLabels = require("../practical-skills/typing-week-labels");
+const { registerHubAccess } = require("../hub-access");
 
 const resultUrl = "https://www.typingtest.com/result.php?acc=97&nwpm=35&gwpm=36&ncpm=175&gcpm=180&dur=60&time=60&chksum=16988&unit=wpm&kh=998&td=null&err=1&hits=180&textfile=mediumText.txt&mobile=0&TIPS=RSHIFT#goog_game_inter";
 const student = "student@school.nz";
@@ -60,8 +61,19 @@ async function fixture(t, options = {}) {
     const db = options.db || database();
     const app = express();
     app.use(express.json());
-    // Simulate the server's already-verified Google middleware identity, never a client email claim.
-    app.use((req, res, next) => {
+    if (options.globalAuth) {
+        const source = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+        const start = source.indexOf("async function authenticateRequest(");
+        const end = source.indexOf('\nconst { createMinecraftPrerequisite', start);
+        const context = vm.createContext({
+            effectiveAuthMode: "strict", console,
+            extractBearerToken: (req) => String(req.headers.authorization || "").replace(/^Bearer\s+/i, ""),
+            verifyGoogleAccessTokenAndExtractIdentity: options.verifyAccessToken,
+            verifyGoogleIdTokenAndExtractIdentity: async () => ({ ok: false, error: "Not an ID token" })
+        });
+        vm.runInContext(source.slice(start, end), context);
+        registerHubAccess(app, { pool: db.pool, authenticateRequest: context.authenticateRequest });
+    } else app.use((req, res, next) => {
         const verifiedEmail = req.headers["x-test-verified-email"];
         if (verifiedEmail) req.auth_identity = { verified: true, source: "google_id_token", email: verifiedEmail };
         else if (req.headers.authorization) req.auth_identity = { verified: false, source: "none", error: "token_verification_failed" };
@@ -95,6 +107,36 @@ async function fixture(t, options = {}) {
     }
     return { ...db, call };
 }
+
+test("Google popup sign-in can save typing results through the site's real access gate", async (t) => {
+    const f = await fixture(t, {
+        globalAuth: true,
+        verifyAccessToken: async (token) => token === "google-popup-token"
+            ? { ok: true, email: student, expiresAt: Date.now() + 60000 }
+            : { ok: false, error: "Invalid Google access token" }
+    });
+    const auth = { verified: false, bearer: "google-popup-token", claimedEmail: teacher };
+    assert.equal((await f.call("?attendance=deferred", auth)).status, 200);
+    const body = { weekStart: DEFAULT_START_DATE, period: 1, resultUrl, submissionId: randomUUID() };
+    const saved = await f.call("/attempts", { ...auth, method: "POST", body });
+    assert.equal(saved.status, 201);
+    assert.equal(saved.body.attempt.netWpm, 35);
+    assert.equal(f.data.attempts[0].student_email, student, "The verified account owns the result, not the email header");
+    const reloaded = await f.call("?attendance=deferred", auth);
+    assert.equal(reloaded.body.attempts.length, 1);
+    for (const [route, method, body] of [
+        ["/attempts", "POST", { weekStart: DEFAULT_START_DATE, period: 1, resultUrl, submissionId: randomUUID() }],
+        ["/certificate.pdf", "GET", undefined],
+        ["/certificate/email", "POST", {}],
+        ["/settings", "PUT", { startDate: DEFAULT_START_DATE }]
+    ]) {
+        assert.notEqual((await f.call(route, { ...auth, method, body })).status, 401, route);
+        assert.equal((await f.call(route, { ...auth, bearer: "invalid-token", method, body })).status, 401, route);
+        assert.equal((await f.call(route, { ...auth, bearer: "", method, body })).status, 401, route);
+    }
+    assert.equal((await f.call("/settings", { ...auth, method: "PUT", body: { startDate: DEFAULT_START_DATE } })).status, 403,
+        "Student OAuth login must not grant teacher calendar permissions");
+});
 
 test("seven Monday weeks, fourteen periods, and safe result-link extraction", () => {
     assert.equal(DEFAULT_START_DATE, "2026-10-26");
@@ -593,6 +635,21 @@ test("daily page saves before asking for book copying, keeps repeated attempts, 
     assert.equal((ui.get("typing-content").innerHTML.match(/Results link \(new tab\)/g) || []).length, 2);
 });
 
+test("a rejected save exposes Google verification without discarding the result link", async () => {
+    const ui = frontend({ search: "?week=2026-10-26&period=1", fetchSource: async (_url, options) =>
+        options.method === "POST"
+            ? { ok: false, status: 401, json: async () => ({ error: "Sign in with your school account to access DTECH-HUB." }) }
+            : { ok: true, json: async () => ({ startDate: DEFAULT_START_DATE, canManage: false, attempts: [] }) }
+    });
+    await settle();
+    ui.get("typing-result-url").value = resultUrl;
+    const form = ui.get("typing-result-form");
+    await form.handlers.submit({ preventDefault() {}, currentTarget: form });
+    assert.equal(ui.get("typing-result-url").value, resultUrl);
+    assert.equal(ui.get("typing-result-url").disabled, false);
+    assert.equal(ui.get("typing-identity-verification").hidden, false);
+    assert.match(ui.get("typing-status").textContent, /Sign in/);
+});
 test("latest scorecard shows saved gross speed, accuracy and net speed with an exercise-book record", async () => {
     for (const saved of [
         { grossWpm: 37, accuracy: 97, netWpm: 36 },

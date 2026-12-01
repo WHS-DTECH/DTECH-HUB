@@ -6248,6 +6248,9 @@ async function authenticateRequest(req, _res, next) {
     (req.method === "POST" && /^\/api\/knowledge-web\/(?:(?:kites|connections|balloons)(?:\/[a-f0-9-]+\/(?:comments|evidence|reports))?|manage\/(?:reports|connection-reports|balloon-reports)\/[a-f0-9-]+)\/?$/i.test(req.path)) ||
     (req.method === "PUT" && /^\/api\/knowledge-web\/(?:kites|connections|balloons)\/[a-f0-9-]+\/contributions\/(?:kite|connection|balloon|comment|evidence)\/[a-f0-9-]+\/?$/i.test(req.path)) ||
     (req.method === "GET" && /^(?:\/practical-skills\/library\.json|\/api\/practical-skills\/(?:library|my-progress|minecraft-access|typing-kit|(?:kit-content|progress)\/[^/]+))\/?$/i.test(req.path)) ||
+    (req.method === "GET" && /^\/api\/practical-skills\/typing-kit\/certificate\.pdf\/?$/.test(req.path)) ||
+    (req.method === "POST" && /^\/api\/practical-skills\/typing-kit\/(?:attempts|certificate\/email)\/?$/.test(req.path)) ||
+    (req.method === "PUT" && /^\/api\/practical-skills\/typing-kit\/settings\/?$/.test(req.path)) ||
     (req.method === "GET" && /^\/api\/practical-skills\/blocks\/kit-[a-z0-9-]+\/\d+\/licences\/[a-zA-Z0-9_-]+$/.test(req.path)) ||
     (["GET", "POST"].includes(req.method) && req.path === "/api/practical-skills/drawing-filing") ||
     (req.method === "GET" && /^\/api\/practical-skills\/blocks\/kit-[a-z0-9-]+\/\d+\/document-check$/.test(req.path)) ||

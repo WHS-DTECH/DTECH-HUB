@@ -292,7 +292,10 @@
                 message(`Result saved: ${saved.attempt.netWpm} WPM, ${saved.attempt.accuracy}% accuracy. Now copy it into your exercise book.`);
                 document.querySelector(".typing-copy")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
             } catch (error) {
-                if (revision === state.revision) message(error.message, true);
+                if (revision === state.revision) {
+                    if (error.status === 401) document.getElementById("typing-identity-verification").hidden = false;
+                    message(error.message, true);
+                }
             } finally {
                 if (revision === state.revision) { button.disabled = false; input.disabled = false; }
             }

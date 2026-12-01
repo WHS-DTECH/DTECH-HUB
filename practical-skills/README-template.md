@@ -43,6 +43,11 @@ teacher signature. Returning to the kit prompts for the link, but does not claim
 to detect completion. No scraping, TypingTest.com login, electronic teacher
 approval, certificate, points or 24-hour completion timer is involved.
 
+The site-wide access gate accepts verified Google popup access tokens for
+Typing Kit reads, result saves, certificate actions and calendar edits.
+Calendar edits still require teaching-staff permission. A rejected sign-in
+during saving exposes the verification controls and retains the unsaved link.
+
 The server accepts completed 60-second HTTPS TypingTest.com results links,
 validates score fields, and extracts net/gross WPM, accuracy and duration.
 These are **student-submitted**, not verified scores. Timestamps record submission,
