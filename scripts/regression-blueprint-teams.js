@@ -253,17 +253,19 @@ test("storyboard instructions add three required links and confirmation without 
     }
 });
 
-test("storyboard prefill uses only the submitted current slideshow and preserves existing answers", () => {
+test("storyboard prefill copies the saved Activity 1 slideshow link into an empty field and preserves existing answers", () => {
     const content = { activities: [{ documentCheck: B.BLUEPRINT_REVIEW_POLICY, blocks: [] }, { blocks: [] }] };
     const link = "https://docs.google.com/presentation/d/shared/edit";
-    const responses = { "0-blocks": { "blueprint-slideshow-link": link }, "1-blocks": {} };
-    assert.deepEqual(B.storyboardPrefill(content, 1, responses, null), { link: "", prefilled: false });
-    assert.deepEqual(B.storyboardPrefill(content, 1, responses, { documentKey: "different" }), { link: "", prefilled: false });
-    const submission = { documentKey: B.documentLinkKey(link) };
-    assert.deepEqual(B.storyboardPrefill(content, 1, responses, submission), { link, prefilled: true });
+    const responses = { "0-blocks": { "blueprint-slideshow-link": link } };
+    assert.deepEqual(B.storyboardPrefill(content, 1, responses, null), { link, prefilled: true }, "Works before any Famous Building answers are saved");
+    assert.equal(responses["1-blocks"][B.STORYBOARD_LINK_ID], link);
+    responses["1-blocks"] = { [B.STORYBOARD_LINK_ID]: "  ", video: "kept" };
+    assert.deepEqual(B.storyboardPrefill(content, 1, responses, null), { link, prefilled: true }, "A cleared field is refilled");
+    assert.equal(responses["1-blocks"].video, "kept");
     responses["1-blocks"][B.STORYBOARD_LINK_ID] = "https://drive.google.com/file/d/other/view";
-    assert.deepEqual(B.storyboardPrefill(content, 1, responses, submission), { link, prefilled: false });
+    assert.deepEqual(B.storyboardPrefill(content, 1, responses, null), { link, prefilled: false });
     assert.match(responses["1-blocks"][B.STORYBOARD_LINK_ID], /other/);
+    assert.deepEqual(B.storyboardPrefill(content, 1, { "0-blocks": {} }, null), { link: "", prefilled: false });
 });
 
 test("slide updates require a verified active member", async (t) => {

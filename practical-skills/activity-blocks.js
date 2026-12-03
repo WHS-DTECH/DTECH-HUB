@@ -129,10 +129,12 @@
     function storyboardPrefill(content, index, responses, submission) {
         const blueprintIndex = (content.activities || []).findIndex((activity) => activity?.documentCheck === BLUEPRINT_REVIEW_POLICY);
         const original = blueprintIndex < 0 ? "" : savedAnswers(content.activities[blueprintIndex], blueprintIndex, responses)[BLUEPRINT_LINK_ID];
-        const link = submission?.documentKey && submission.documentKey === documentLinkKey(original) ? studentUrl(original, true) : "";
-        const answers = responses[`${index}-blocks`];
-        const prefilled = Boolean(link && answers && !Object.hasOwn(answers, STORYBOARD_LINK_ID));
-        if (prefilled) answers[STORYBOARD_LINK_ID] = link;
+        const link = studentUrl(original, true);
+        const key = `${index}-blocks`;
+        const saved = responses[key];
+        const answers = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : null;
+        const prefilled = Boolean(link && !String(answers?.[STORYBOARD_LINK_ID] ?? "").trim());
+        if (prefilled) responses[key] = { ...answers, [STORYBOARD_LINK_ID]: link };
         return { link, prefilled };
     }
     function withBlueprintStoryboard(content, kitId) {

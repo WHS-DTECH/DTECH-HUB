@@ -1305,17 +1305,20 @@
                 const blueprintIndex = state.content.activities.findIndex((activity) =>
                     activity?.documentCheck === window.ActivityBlocks.BLUEPRINT_REVIEW_POLICY);
                 if (blueprintIndex >= 0) {
+                    let submission = null;
                     try {
                         const review = await loadJson(`${blockPath(blueprintIndex)}/document-check`,
                             { headers: withAuthHeaders({}, true), cache: "no-store" });
                         if (session !== state.sessionRevision) return;
-                        const prefill = window.ActivityBlocks.storyboardPrefill(state.content, index, state.responses, review.submission);
-                        blueprintLink = prefill.link;
-                        storyboardPrefilled = prefill.prefilled;
+                        submission = review.submission;
                     } catch (error) {
                         if (session !== state.sessionRevision) return;
                         blueprintLinkError = error.message || "Could not load your submitted Blueprint Slideshow.";
                     }
+                    const prefill = window.ActivityBlocks.storyboardPrefill(state.content, index, state.responses, submission);
+                    blueprintLink = prefill.link;
+                    storyboardPrefilled = prefill.prefilled;
+                    if (blueprintLink) blueprintLinkError = "";
                 }
             }
             const savedSiteAnswers = state.responses[`${index}-login-sites-readiness-v1`];
