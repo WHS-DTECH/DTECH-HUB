@@ -253,6 +253,36 @@ test("storyboard instructions add three required links and confirmation without 
     }
 });
 
+test("Teacher Review lists the Famous Building Challenge walkthrough links read-only", async (t) => {
+    const { createDocumentVerification } = require("../practical-skills/document-verification");
+    const drive = (id) => `https://drive.google.com/file/d/${id}/view`;
+    const content = { worksheets: [{ activity: "The Blueprint Mission" }, { activity: "Build It Better" }, { activity: "Famous Building Challenge" }],
+        activities: [{ documentCheck: B.BLUEPRINT_REVIEW_POLICY, blocks: [{ id: "blueprint-slideshow-link", kind: "studentlink" }] },
+            { blocks: [{ id: "build", kind: "studentlink", title: "Build link" }] }, { blocks: [
+                { id: "video", kind: "studentlink", title: "Minecraft video walkthrough share link", driveOnly: true },
+                { id: "world", kind: "studentlink", title: "Minecraft world share link", driveOnly: true }] }] };
+    const responses = { "1-blocks": { build: drive("build") },
+        "2-blocks": { [B.STORYBOARD_LINK_ID]: "https://docs.google.com/presentation/d/slides/edit", video: drive("video"), world: "javascript:alert(1)" } };
+    const pool = { query: async (sql) => {
+        if (/^\s*(CREATE|ALTER)/.test(sql)) return { rows: [] };
+        if (sql.includes("FROM practical_skills_kit_content")) return { rows: [{ content }] };
+        if (sql.includes("to_regclass")) return { rows: [{}] };
+        if (sql.includes("SELECT student_email, started_at, responses")) return { rows: [{ student_email: "a@school.nz", started_at: null, responses }] };
+        return { rows: [] };
+    } };
+    const app = express();
+    createDocumentVerification({ pool, normalizeEmail: (value) => String(value || "").toLowerCase(),
+        getStudentDocumentCheck: async () => null, requireAdminAccess: (_req, _res, next) => next() }).register(app);
+    const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+    t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
+    const kit = (await (await fetch(`http://127.0.0.1:${server.address().port}/api/admin/kit-submissions?kits=kit-minecraft-builder-kit`)).json()).kits[0];
+    assert.deepEqual(kit.activities.map((activity) => [activity.title, activity.submissionType]),
+        [["The Blueprint Mission", "slideshow"], ["Famous Building Challenge", "links"]], "Build It Better is not listed");
+    assert.deepEqual(kit.students["a@school.nz"][2].links.map((link) => [link.title, link.url]), [
+        ["Updated Blueprint Slideshow share link", "https://docs.google.com/presentation/d/slides/edit"],
+        ["Minecraft video walkthrough share link", drive("video")]], "Unsafe links are not shown");
+});
+
 test("storyboard prefill copies the saved Activity 1 slideshow link into an empty field and preserves existing answers", () => {
     const content = { activities: [{ documentCheck: B.BLUEPRINT_REVIEW_POLICY, blocks: [] }, { blocks: [] }] };
     const link = "https://docs.google.com/presentation/d/shared/edit";
