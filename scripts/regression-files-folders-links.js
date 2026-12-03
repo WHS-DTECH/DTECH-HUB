@@ -298,6 +298,40 @@ test("block save API rejects duplicates, returns all recalculated ticks and acce
     assert.equal(Object.keys(result.completedActivities).length, 5);
 });
 
+test("Teacher Review lists every saved Files & Folders link read-only, without submit or tick state", async (t) => {
+    const { createDocumentVerification } = require("../practical-skills/document-verification");
+    const content = base();
+    const saved = responses(B.withFilesFoldersLinks(content));
+    saved["2-blocks"] = { link: "javascript:alert(1)" };
+    delete saved["4-blocks"];
+    const pool = { query: async (sql) => {
+        if (/^\s*(CREATE|ALTER)/.test(sql)) return { rows: [] };
+        if (sql.includes("FROM practical_skills_kit_content")) return { rows: [{ content }] };
+        if (sql.includes("to_regclass")) return { rows: [{}] };
+        if (sql.includes("SELECT student_email, started_at, responses")) return { rows: [{ student_email: "Student@school.nz", started_at: null, responses: saved }] };
+        return { rows: [] };
+    } };
+    const app = express();
+    createDocumentVerification({ pool, normalizeEmail: (value) => String(value || "").toLowerCase(),
+        requireAdminAccess: (req, res, next) => req.headers["x-teacher"] === "yes" ? next() : res.sendStatus(403) }).register(app);
+    const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+    t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
+    const url = `http://127.0.0.1:${server.address().port}/api/admin/kit-submissions?kits=kit-files-folders`;
+    assert.equal((await fetch(url)).status, 403);
+    const kit = (await (await fetch(url, { headers: { "x-teacher": "yes" } })).json()).kits[0];
+    assert.deepEqual(kit.activities.map((activity) => [activity.title, activity.submissionType]),
+        ["Rattlesnakes", "Weathering the Storm", "A Bibliography", "Fiction Books", "The Dream Survey Makeover"].map((title) => [title, "links"]));
+    const student = kit.students["student@school.nz"];
+    assert.deepEqual(student[0].links.map((entry) => entry.url).sort(),
+        [link(0), "https://docs.google.com/document/d/google-copy-0/edit"].sort(), "Rattlesnakes shows both Google and OneDrive links");
+    assert.deepEqual(student[1].links.map((entry) => entry.url), [link(1)]);
+    assert.deepEqual(student[2].links, [], "Unsafe links are not shown");
+    assert.deepEqual(student[4].links, []);
+    assert.ok(Object.values(student).every((entry) => !("completed" in entry) && !("submittedAt" in entry)));
+    const ui = fs.readFileSync(path.join(__dirname, "..", "practical-skills", "teacher-results.js"), "utf8");
+    assert.match(ui, /submissionType === "links" \? \[activity\.title\]/, "Link-only activities have no Completed column");
+});
+
 test("Files & Folders shows a stand-out OneDrive reminder when a Google link is saved and hides it for OneDrive links", () => {
     const context = vm.createContext({ window: { ActivityBlocks: B }, structuredClone });
     vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "practical-skills", "activity-block-view.js"), "utf8"), context);

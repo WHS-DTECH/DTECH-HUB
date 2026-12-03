@@ -106,6 +106,9 @@ activity, the kit is marked complete and the student's certificate is emailed
 automatically (once, same as a student-completed kit). Student Review offers the same tick. The emailed
 link (`teacher-results.html?kit=&student=`) presets the kit and student
 filters. `GET /api/admin/kit-submissions?kits=` returns the list data.
+Files & Folders Kit activities appear there as read-only `submissionType:
+"links"` columns listing every saved, safe student link for each activity;
+there is no student Submit step, feedback box or teacher Completed tick.
 Ticks are tied to the current link and progress reset. There is no automatic
 shape check. Existing link IDs and response keys are retained; the upgrade
 (`drawingCheckVersion: 2`) replaces the shape instructions by ID, adds images

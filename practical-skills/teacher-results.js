@@ -312,7 +312,7 @@
             wrap.setAttribute("aria-label", `${title} submissions table`);
             const table = node("table", undefined, wrap, "class-progress-table class-submissions-table");
             const header = node("tr", undefined, node("thead", undefined, table));
-            ["Student", "Homeroom", ...kit.activities.flatMap((activity) => [activity.title,
+            ["Student", "Homeroom", ...kit.activities.flatMap((activity) => activity.submissionType === "links" ? [activity.title] : [activity.title,
                 activity.submissionType === "slideshow" ? "Confirmed" : "Completed"])].forEach((label) => node("th", label, header));
             const body = node("tbody", undefined, table);
             for (const student of kitStudents) {
@@ -321,6 +321,18 @@
                 node("td", student.homeroom || "Not recorded", row);
                 for (const activity of kit.activities) {
                     const entry = kit.students?.[String(student.email || "").toLowerCase()]?.[activity.index];
+                    if (activity.submissionType === "links") {
+                        const linksCell = node("td", undefined, row);
+                        const links = Array.isArray(entry?.links) ? entry.links : [];
+                        if (!links.length) node("span", "No link", linksCell, "submission-note");
+                        for (const saved of links) {
+                            const link = node("a", saved.title, node("div", undefined, linksCell));
+                            link.href = saved.url;
+                            link.target = "_blank";
+                            link.rel = "noopener noreferrer";
+                        }
+                        continue;
+                    }
                     const slideshow = activity.submissionType === "slideshow";
                     const received = slideshow ? Boolean(entry?.submittedAt) && (entry?.sharedWithTeacher === true || entry?.reviewedAfterSharingAttempt === true) : entry?.filed === true;
                     const linkCell = node("td", undefined, row);

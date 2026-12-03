@@ -380,8 +380,12 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                     WHERE student_email IN (SELECT student_email FROM practical_skills_progress WHERE kit_id = ANY($1::text[]))`, [kits])).rows;
                 for (const kit of kits) {
                     const content = await loadContent(kit);
+                    const filesFolders = /files\s*(?:&|and)\s*folders/i.test(String(content?.identity?.name || content?.bannerTitle || ""));
+                    const linkBlocks = (activity) => (activity?.blocks || []).filter((block) => block.kind === "studentlink");
+                    const linksOnly = (activity) => filesFolders && !TEACHER_ONLY.has(activity?.documentCheck) && linkBlocks(activity).length > 0;
                     const activities = (content.worksheets || []).map((worksheet, index) => ({ worksheet, index, activity: content.activities?.[index] }))
-                        .filter(({ worksheet, activity }) => worksheet && !worksheet.hidden && worksheet.mergedInto === undefined && TEACHER_ONLY.has(activity?.documentCheck));
+                        .filter(({ worksheet, activity }) => worksheet && !worksheet.hidden && worksheet.mergedInto === undefined &&
+                            (TEACHER_ONLY.has(activity?.documentCheck) || linksOnly(activity)));
                     if (content.deletedAt || !activities.length) continue;
                     const progress = (await pool.query("SELECT student_email, started_at, responses FROM practical_skills_progress WHERE kit_id = $1", [kit])).rows;
                     const tables = (await pool.query(`SELECT to_regclass('practical_skills_document_checks') AS checks_table,
@@ -398,6 +402,11 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                     for (const row of progress) {
                         const email = normalizeEmail(row.student_email);
                         students[email] = Object.fromEntries(await Promise.all(activities.map(async ({ index, activity }) => {
+                            if (linksOnly(activity)) {
+                                const answers = B.savedAnswers(activity, index, row.responses || {});
+                                return [index, { links: linkBlocks(activity).map((block) => ({ title: block.title || "Student link",
+                                    url: B.studentUrl(answers[block.id], block.driveOnly, block.driveFolderOnly) })).filter((link) => link.url) }];
+                            }
                             const { url, documentKey } = submission(activity, index, row.responses || {});
                             const mine = (list) => list.find((entry) => current(entry, email, row.started_at) &&
                                 Number(entry.activity_index) === index && entry.document_key === documentKey && documentKey);
@@ -416,7 +425,7 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                     }
                     result.push({ id: kit, activities: activities.map(({ worksheet, index, activity }) => ({
                         index, title: worksheet.activity || `Activity ${index + 1}`,
-                        ...(activity.documentCheck === BLUEPRINT_POLICY ? { submissionType: "slideshow" } : {})
+                        ...(activity.documentCheck === BLUEPRINT_POLICY ? { submissionType: "slideshow" } : linksOnly(activity) ? { submissionType: "links" } : {})
                     })), students });
                 }
                 res.json({ kits: result });
