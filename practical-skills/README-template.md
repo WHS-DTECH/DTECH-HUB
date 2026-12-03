@@ -109,16 +109,21 @@ filters. `GET /api/admin/kit-submissions?kits=` returns the list data.
 Files & Folders Kit activities and the Minecraft Builder Kit Famous Building Challenge appear there as read-only `submissionType:
 "links"` columns listing every saved, safe student link for each activity;
 there is no student Submit step, feedback box or teacher Completed tick.
-In Files & Folders, Google Docs/Drive link fields (`teacherShare: true`, e.g.
-the Rattlesnakes Google field) show **Share with teacher**. It calls
+In every kit, student link fields get `teacherShare: true` when loaded
+(`withTeacherShareLinks`), except fields set to `teacherShare: false`,
+OneDrive-only fields and the Google Drawings / Blueprint review link, which has
+its own submission flow. A pasted Google Docs/Drive file or folder link shows
+**Share with teacher**. It calls
 `POST /api/practical-skills/blocks/:kitId/:activityIndex/share-link/:blockId`
 with the student's Drive token, gives the DTECH Lead Teacher viewer access and
-stores a receipt in `practical_skills_shared_links`. The Minecraft Builder Kit
-Famous Building Challenge slideshow, walkthrough video and world links use the same
-flow but accept any Google Drive file except folders; Teacher Review flags each
-such link as Shared with teacher or Not shared yet. The Google link earns its
-tick only while a receipt exists for that exact file; a failed share or a
-changed link is not accepted. OneDrive links are not permission-checked.
+stores a receipt in `practical_skills_shared_links`. Files & Folders uses the
+Google Docs sharer; other kits accept any Google Drive file or folder. Teacher
+Review flags listed links as Shared with teacher or Not shared yet. A Google
+link earns its tick only while a receipt exists for that exact file or folder;
+a failed share or a new/changed link is not accepted. An activity that was
+already completed keeps its tick while its saved link is unchanged, but the
+student sees Not shared yet until they share it. Non-Google HTTPS links (including
+OneDrive) are not permission-checked.
 Ticks are tied to the current link and progress reset. There is no automatic
 shape check. Existing link IDs and response keys are retained; the upgrade
 (`drawingCheckVersion: 2`) replaces the shape instructions by ID, adds images

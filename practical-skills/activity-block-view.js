@@ -22,8 +22,11 @@
         </div>`;
     }
     function linkStatus(b, value, url) {
-        return b.driveFolderOnly ? "Paste a Google Drive folder HTTPS link, not a file link. This checks the URL only, not sharing permissions or project contents."
-            : b.teacherShare ? "Paste your Google sharing link, then select Share with teacher. It counts only after DTECH-HUB confirms your teacher can open it."
+        return b.teacherShare && url && B.teacherShareKey?.(value) ? "Select Share with teacher below. This Google link counts only after DTECH-HUB confirms your teacher can open it."
+            : b.driveFolderOnly ? "Paste a Google Drive folder HTTPS link, not a file link, then select Share with teacher."
+            : b.teacherShare && b.driveOnly ? "Paste your Google Docs or Google Drive link, then select Share with teacher. It counts only after DTECH-HUB confirms your teacher can open it."
+            : b.teacherShare && String(value || "").trim() && !url ? "Enter a full HTTPS link, without a username or password in the URL."
+            : b.teacherShare ? "Paste one HTTPS link. If it is a Google Docs or Google Drive link, select Share with teacher so your teacher can open it."
             : b.driveOnly ? "Paste a Google Drive or Google Docs HTTPS link. This checks the URL only, not sharing permissions or completed work."
             : String(value || "").trim() && !url ? "Enter a full HTTPS link, without a username or password in the URL."
             : "Paste one HTTPS link. This checks the URL only, not sharing permissions or completed work.";
@@ -63,7 +66,7 @@
                     <label>${b.driveFolderOnly ? e(b.title) : "Your link"}<input type="url" data-student-link maxlength="5000" aria-invalid="${Boolean(typeof value === "string" && value.trim()) && !studentLink}" placeholder="${b.driveFolderOnly ? "https://drive.google.com/drive/folders/..." : "https://..."}" value="${e(typeof value === "string" ? value : "")}" ${disabled}></label>
                     <p class="activity-block-status" data-link-status role="status">${linkStatus(b, value, studentLink)}</p>
                                         ${(b.noGoogleLinks ?? noGoogleLinks) ? googleWarning(value) : ""}
-                                        ${b.teacherShare ? `<div data-teacher-share ${studentLink && B.isGoogleLink?.(value) ? "" : "hidden"}>
+                                        ${b.teacherShare ? `<div data-teacher-share ${studentLink && B.teacherShareKey?.(value) ? "" : "hidden"}>
                                             <button type="button" class="worksheet-btn worksheet-btn-primary" data-share-with-teacher ${disabled}>Share with teacher</button>
                                             <p class="activity-block-status" data-teacher-share-status role="status">${SHARE_PENDING}</p>
                                         </div>` : ""}
@@ -198,7 +201,7 @@
                     if (warning) warning.hidden = !B.isGoogleLink?.(input.value);
                     const share = section.querySelector("[data-teacher-share]");
                     if (share) {
-                        share.hidden = !url || !B.isGoogleLink?.(input.value);
+                        share.hidden = !url || !B.teacherShareKey?.(input.value);
                         section.querySelector("[data-teacher-share-status]").textContent = SHARE_PENDING;
                     }
                     changed(b, input.value);

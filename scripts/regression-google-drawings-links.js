@@ -108,7 +108,7 @@ test("upgrading v1 shape-check activities replaces instructions and link text by
 
 test("only the requested kit and visible drawing activities are changed", () => {
     const other = { ...base(), identity: { name: "Search Kit" } };
-    assert.equal(B.withFilesFoldersLinks(other), other);
+    assert.deepEqual(B.withFilesFoldersLinks(other), B.withTeacherShareLinks(other), "Other kits only gain teacher sharing");
     const kit = base();
     kit.worksheets[1].hidden = true;
     kit.worksheets[2].mergedInto = 0;
@@ -917,7 +917,7 @@ test("Blueprint Mission requires the current slideshow submission and a teacher 
     assert.equal((await f.approve(0, true, second)).data.kitCompleted, true);
     assert.equal((await f.approve(0, false, second)).data.kitCompleted, false);
     assert.equal((await f.status(0)).data.submission, null);
-    assert.equal(B.withFilesFoldersLinks(original, "kit-minecraft"), original, "Player Kit is unchanged");
+    assert.deepEqual(B.withFilesFoldersLinks(original, "kit-minecraft"), B.withTeacherShareLinks(original), "Player Kit only gains teacher sharing");
 });
 
 test("Blueprint confirmation is independent; completion needs both sign-off and the student's own current team details", async (t) => {

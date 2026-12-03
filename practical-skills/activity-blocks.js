@@ -58,8 +58,36 @@
     const RETIRED_PASSAGE_CHECKS = new Set(["rattlesnakes-v1", "weathering-storm-v1", "bibliography-v1"]);
     const GOOGLE_LINK_MESSAGE = "This is a Google Drive link. Save this document in your OneDrive (Documents > JuniorDTECH > Word Processing) and paste its OneDrive sharing link instead.";
     const TEACHER_SHARE_MESSAGE = "Link saved. Select Share with teacher and allow Google Drive access so your teacher can open it.";
+    // Google Drive file or folder links are shared with the teacher by ID; other links (OneDrive, websites) are not.
+    function teacherShareKey(value) {
+        const safe = studentUrl(value);
+        if (!safe) return "";
+        const folder = studentUrl(safe, true, true) && new URL(safe).pathname.match(/\/folders\/([A-Za-z0-9_-]+)/)?.[1];
+        if (folder) return `google-file:${folder}`;
+        const key = documentLinkKey(safe);
+        return key.startsWith("google-file:") ? key : "";
+    }
     function needsSharedLinks(activity, answers) {
-        return (activity?.blocks || []).some((b) => b.kind === "studentlink" && b.teacherShare === true && isGoogleLink(answers?.[b.id]));
+        return (activity?.blocks || []).some((b) => b.kind === "studentlink" && b.teacherShare === true && teacherShareKey(answers?.[b.id]));
+    }
+    // Every student link field shares Google links with the teacher, except OneDrive-only fields and
+    // review links that have their own submit flow (Google Drawings, Blueprint Mission). teacherShare: false opts out.
+    function withTeacherShareLinks(content) {
+        let changed = false;
+        const activities = (content?.activities || []).map((activity) => {
+            if (!Array.isArray(activity?.blocks)) return activity;
+            const review = activity.documentCheck ? reviewLinkBlock(activity) : null;
+            let touched = false;
+            const blocks = activity.blocks.map((b) => {
+                if (b.kind !== "studentlink" || b.teacherShare !== undefined || b === review || (b.noGoogleLinks ?? activity.noGoogleLinks)) return b;
+                touched = true;
+                return { ...b, teacherShare: true };
+            });
+            if (!touched) return activity;
+            changed = true;
+            return { ...activity, blocks };
+        });
+        return changed ? { ...content, activities } : content;
     }
     function isGoogleLink(value) {
         const safe = studentUrl(value);
@@ -68,6 +96,9 @@
         return /(^|\.)(google\.com|googleusercontent\.com)$/.test(host) || host === "goo.gl";
     }
     function withFilesFoldersLinks(content, kitId) {
+        return withTeacherShareLinks(withFilesFoldersKit(content, kitId));
+    }
+    function withFilesFoldersKit(content, kitId) {
         content = withBlueprintReview(withGoogleDrawingsLinks(content), kitId);
         if (!/files\s*(?:&|and)\s*folders/i.test(String(content?.identity?.name || content?.bannerTitle || ""))) return content;
         let changed = false;
@@ -428,6 +459,7 @@
             const value = answers?.[b.id];
             let passed = false;
             let message;
+            let unshared = false;
             if (b.kind === "studentlink") passed = Boolean(studentUrl(value, b.driveOnly, b.driveFolderOnly));
             if (b.kind === "studentlink" && passed && (b.noGoogleLinks ?? activity.noGoogleLinks) && isGoogleLink(value)) {
                 passed = false;
@@ -449,10 +481,14 @@
                         : "This file is also linked in another activity. Submit a different document or PDF for each activity.";
                 }
             }
-            if (b.kind === "studentlink" && passed && b.teacherShare === true && isGoogleLink(value)) {
-                const key = documentLinkKey(value), shared = context.sharedLinks;
-                passed = Boolean(shared && (typeof shared.has === "function" ? shared.has(key) : shared.includes?.(key)));
+            if (b.kind === "studentlink" && passed && b.teacherShare === true && teacherShareKey(value)) {
+                const key = teacherShareKey(value), shared = context.sharedLinks;
+                const isShared = Boolean(shared && (typeof shared.has === "function" ? shared.has(key) : shared.includes?.(key)));
+                // Links already accepted in a completed activity keep counting until the student changes them.
+                const earlier = !isShared && context.previouslyCompleted === true && context.previousAnswers?.[b.id] === value;
+                passed = isShared || earlier;
                 if (!passed) message = TEACHER_SHARE_MESSAGE;
+                if (earlier) unshared = true;
             }
             if (b.kind === "studentlink" && passed && activity.documentCheck &&
                 b === reviewLinkBlock(activity)) {
@@ -493,12 +529,12 @@
                     return text === word || [...text].reverse().join("") === word;
                 }));
             }
-            return { id: b.id, passed, ...(message ? { message } : {}) };
+            return { id: b.id, passed, ...(message ? { message } : {}), ...(unshared ? { unshared } : {}) };
         });
         return { passed: required.length > 0 && results.every((r) => r.passed), results };
     }
     return { types, interactive, escape, safeUrl, studentUrl, specialised, initialBlocks, savedAnswers, publicActivity, entries, puzzle, validate, grade,
-        withFilesFoldersLinks, withGoogleDrawingsLinks, documentLinkKey, reviewLinkBlock, isGoogleLink, GOOGLE_LINK_MESSAGE, TEACHER_SHARE_MESSAGE, needsSharedLinks,
+        withFilesFoldersLinks, withGoogleDrawingsLinks, withTeacherShareLinks, documentLinkKey, teacherShareKey, reviewLinkBlock, isGoogleLink, GOOGLE_LINK_MESSAGE, TEACHER_SHARE_MESSAGE, needsSharedLinks,
         STORYBOARD_LINK_ID, STORYBOARD_CONFIRM_ID, storyboardPrefill,
         GOOGLE_DRAWING_POLICY, BLUEPRINT_REVIEW_POLICY };
 });

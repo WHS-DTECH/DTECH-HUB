@@ -15617,6 +15617,7 @@ async function syncPracticalSkillsKitCompletion(studentEmail, kitId, content = n
     const answers = ActivityBlocks.savedAnswers(activity, index, row.responses);
     const grade = ActivityBlocks.grade(activity, answers, documents,
       { content: kitContent, index, responses: row.responses, documentVerification: verification,
+        previouslyCompleted: Boolean(row.completed_activities?.[index]), previousAnswers: answers,
         sharedLinks: ActivityBlocks.needsSharedLinks(activity, answers) ? await sharedLinkReceipts.keys(normalizeEmail(studentEmail)) : undefined });
     if (grade.passed !== Boolean(row.completed_activities?.[index])) {
       row = await setPracticalSkillsActivityCompletion(studentEmail, kitId, Number(index), grade.passed,

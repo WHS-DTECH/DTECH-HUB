@@ -24,14 +24,14 @@ function registerActivityBlocks(app, deps) {
         if (!content.worksheets?.[Number(activityIndex)] || !Array.isArray(activity?.blocks)) throw Object.assign(new Error("This activity has no content blocks."), { status: 404 });
         return { content, activity };
     }
-    async function check(student, kitId, index, activity, answers, content, responses) {
+    async function check(student, kitId, index, activity, answers, content, responses, previous = {}) {
         const documents = {};
         for (const b of activity.blocks.filter((b) => b.kind === "document" && b.required)) {
             documents[b.id] = Boolean((await getStudentKitDocument(student, kitId, `block-${index}-${b.id}`))?.document_id);
         }
         const verification = activity.documentCheck
             ? await documentVerification.get(student, kitId, index, activity, responses) : null;
-        return B.grade(activity, answers, documents, { content, index, responses, documentVerification: verification,
+        return B.grade(activity, answers, documents, { content, index, responses, documentVerification: verification, ...previous,
             sharedLinks: B.needsSharedLinks(activity, answers) ? await sharedLinkReceipts?.keys(student) : undefined });
     }
     const base = "/api/practical-skills/blocks/:kitId/:activityIndex";
@@ -116,7 +116,8 @@ function registerActivityBlocks(app, deps) {
         await savePracticalSkillsKitResponses(student, kitId, { ...row?.responses, [key]: effectiveAnswers });
         return { content, activity, row, effectiveAnswers, finish: async () => {
             const grade = await check(student, kitId, activityIndex, activity, effectiveAnswers, content,
-                { ...row?.responses, [key]: effectiveAnswers });
+                { ...row?.responses, [key]: effectiveAnswers }, { previouslyCompleted: Boolean(row?.completed_activities?.[activityIndex]),
+                    previousAnswers: B.savedAnswers(activity, activityIndex, row?.responses) });
             let saved;
             if (activity.completionMode === "auto" && !B.specialised(activity)) {
                 saved = await setPracticalSkillsActivityCompletion(student, kitId, Number(activityIndex), grade.passed,
@@ -146,7 +147,7 @@ function registerActivityBlocks(app, deps) {
             if (!block) return res.status(404).json({ error: "This link field does not share with your teacher." });
             const row = (await getAllPracticalSkillsProgressRows(student)).find((r) => r.kit_id === req.params.kitId);
             const value = B.savedAnswers(activity, req.params.activityIndex, row?.responses)[block.id];
-            const key = B.isGoogleLink(value) ? B.documentLinkKey(value) : "";
+            const key = B.teacherShareKey(value);
             res.json({ shared: Boolean(key && sharedLinkReceipts && (await sharedLinkReceipts.keys(student)).has(key)) });
         } catch (error) { res.status(error.status || 500).json({ error: error.message || "Could not check sharing." }); }
     });
@@ -156,17 +157,17 @@ function registerActivityBlocks(app, deps) {
         const student = email(req, res);
         if (!student) return;
         try {
-            const { activity, effectiveAnswers, finish } = await saveAndGrade(req, student, req.body?.answers, false);
+            const { content, activity, effectiveAnswers, finish } = await saveAndGrade(req, student, req.body?.answers, false);
             const block = activity.blocks.find((b) => b.id === req.params.blockId && b.kind === "studentlink" && b.teacherShare === true);
             if (!block) return res.status(404).json({ error: "This link field does not share with your teacher." });
             const value = effectiveAnswers[block.id];
-            if (!B.studentUrl(value, block.driveOnly, block.driveFolderOnly) || !B.isGoogleLink(value)) {
-                return res.status(422).json({ error: "Paste your Google sharing link before selecting Share with teacher." });
+            if (!B.studentUrl(value, block.driveOnly, block.driveFolderOnly) || !B.teacherShareKey(value)) {
+                return res.status(422).json({ error: "Paste your Google Docs or Google Drive sharing link before selecting Share with teacher." });
             }
-            // Minecraft Builder evidence includes videos and .mcworld files, so any Drive file may be shared there.
-            const share = req.params.kitId === "kit-minecraft-builder-kit" ? shareFile : shareDocument;
+            // Files & Folders collects documents only; other kits may share any Drive file or folder (videos, worlds, project backups).
+            const share = /files\s*(?:&|and)\s*folders/i.test(String(content?.identity?.name || content?.bannerTitle || "")) ? shareDocument : shareFile;
             if (!share || !sharedLinkReceipts) return res.status(503).json({ error: "Teacher sharing is unavailable. Ask your teacher for help." });
-            const documentKey = B.documentLinkKey(value);
+            const documentKey = B.teacherShareKey(value);
             try {
                 await share({ studentEmail: student, documentKey, driveAccessToken: String(req.body?.driveAccessToken || "").trim() });
             } catch (error) {

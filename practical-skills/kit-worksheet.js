@@ -251,8 +251,8 @@
         for (const item of results || []) {
             const status = document.querySelector(`[data-content-block="${item.id}"] [data-teacher-share-status]`);
             if (!status) continue;
-            if (item.passed) status.textContent = "Shared — your teacher can open this link.";
-            else if (item.message === window.ActivityBlocks.TEACHER_SHARE_MESSAGE) status.textContent = "Not shared yet. Select Share with teacher and allow Google Drive access.";
+            if (item.passed && !item.unshared) status.textContent = "Shared — your teacher can open this link.";
+            else if (item.unshared || item.message === window.ActivityBlocks.TEACHER_SHARE_MESSAGE) status.textContent = "Not shared yet. Select Share with teacher and allow Google Drive access.";
         }
     }
 

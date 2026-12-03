@@ -93,7 +93,9 @@ test("Files & Folders requires all existing links, adds missing submissions and 
     });
     assert.equal(B.withFilesFoldersLinks(content), content);
     const other = { ...original, identity: { name: "Unity Setup kit" } };
-    assert.equal(B.withFilesFoldersLinks(other), other);
+    const shared = B.withFilesFoldersLinks(other);
+    assert.deepEqual(shared.activities.map((a) => a.blocks.filter((b) => b.kind === "studentlink").map((b) => b.teacherShare)), [[true], [true], [true], []]);
+    assert.equal(B.withFilesFoldersLinks(shared), shared);
 });
 
 test("file identity catches Google sharing/export URLs, Microsoft IDs and query/fragment variations", () => {
@@ -410,4 +412,26 @@ test("Files & Folders shows a stand-out OneDrive reminder when a Google link is 
     assert.doesNotMatch(render(google, false), /data-google-link-warning/);
     const render_ = fs.readFileSync(path.join(__dirname, "..", "practical-skills", "kit-worksheet-render.js"), "utf8");
     assert.match(render_, /noGoogleLinks: content\.noGoogleLinks === true/);
+});
+
+test("all kits require teacher sharing for new Google links but keep unchanged completed ones", () => {
+    const content = B.withTeacherShareLinks({ activities: [
+        { blocks: [{ id: "doc", kind: "studentlink", required: true }, { id: "off", kind: "studentlink", required: true, teacherShare: false }, { id: "od", kind: "studentlink", noGoogleLinks: true }] },
+        { documentCheck: "google-drawings", blocks: [{ id: "drawing", kind: "studentlink", required: true }] }
+    ] });
+    assert.equal(content.activities[0].blocks[0].teacherShare, true);
+    assert.equal(content.activities[0].blocks[1].teacherShare, false);
+    assert.equal(content.activities[0].blocks[2].teacherShare, undefined);
+    assert.equal(content.activities[1].blocks[0].teacherShare, undefined);
+    assert.equal(B.teacherShareKey("https://drive.google.com/drive/folders/folder-123?usp=sharing"), "google-file:folder-123");
+    const activity = { blocks: [content.activities[0].blocks[0]] };
+    const old = "https://docs.google.com/document/d/old-doc/edit";
+    const fresh = B.grade(activity, { doc: "https://docs.google.com/document/d/new-doc/edit" }, {}, { sharedLinks: new Set() });
+    assert.equal(fresh.passed, false);
+    const kept = B.grade(activity, { doc: old }, {}, { sharedLinks: new Set(), previouslyCompleted: true, previousAnswers: { doc: old } });
+    assert.equal(kept.passed, true);
+    assert.equal(kept.results[0].unshared, true);
+    const changed = B.grade(activity, { doc: old }, {}, { sharedLinks: new Set(), previouslyCompleted: true, previousAnswers: { doc: "https://docs.google.com/document/d/other/edit" } });
+    assert.equal(changed.passed, false);
+    assert.equal(B.grade(activity, { doc: old }, {}, { sharedLinks: new Set(["google-file:old-doc"]) }).passed, true);
 });

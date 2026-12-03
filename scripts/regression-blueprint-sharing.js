@@ -86,7 +86,7 @@ test("document sharing accepts Google Docs but not other Google file types", asy
     await assert.rejects(share("application/vnd.google-apps.spreadsheet"), /Google Doc, Word document or PDF/);
 });
 
-test("file sharing accepts videos and world files but not folders", async () => {
+test("file sharing accepts videos, world files and folders", async () => {
     const { createFileSharing } = require("../practical-skills/blueprint-sharing");
     const posted = [];
     const share = (mimeType) => createFileSharing({
@@ -98,5 +98,6 @@ test("file sharing accepts videos and world files but not folders", async () => 
     await share("video/mp4");
     await share("application/octet-stream");
     assert.deepEqual(posted.map((body) => [body.emailAddress, body.role]), [["teacher@school.nz", "reader"], ["teacher@school.nz", "reader"]]);
-    await assert.rejects(share("application/vnd.google-apps.folder"), /not a folder/);
+    await share("application/vnd.google-apps.folder");
+    assert.equal(posted.length, 3);
 });

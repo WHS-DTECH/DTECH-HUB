@@ -409,8 +409,8 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                                 const shared = B.needsSharedLinks(activity, answers) && sharedLinkKeys ? await sharedLinkKeys(email) : null;
                                 return [index, { links: linkBlocks(activity).map((block) => {
                                     const url = B.studentUrl(answers[block.id], block.driveOnly, block.driveFolderOnly);
-                                    const share = block.teacherShare === true && url && B.isGoogleLink(url)
-                                        ? { shared: Boolean(shared && (shared instanceof Set ? shared : new Set(shared)).has(B.documentLinkKey(url))) } : {};
+                                    const share = block.teacherShare === true && url && B.teacherShareKey(url)
+                                        ? { shared: Boolean(shared && (shared instanceof Set ? shared : new Set(shared)).has(B.teacherShareKey(url))) } : {};
                                     return { title: block.title || "Student link", url, ...share };
                                 }).filter((link) => link.url) }];
                             }
