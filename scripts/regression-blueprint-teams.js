@@ -243,7 +243,8 @@ test("storyboard instructions add three required links and confirmation without 
         video: "https://drive.google.com/file/d/shared-video/view",
         world: "https://drive.google.com/file/d/shared-world/view", [B.STORYBOARD_CONFIRM_ID]: true };
     const grade = () => B.grade(activity, answers, {}, { content, index: 1, responses: {
-        "0-blocks": { original: answers[B.STORYBOARD_LINK_ID] }, "1-blocks": answers } });
+        "0-blocks": { original: answers[B.STORYBOARD_LINK_ID] }, "1-blocks": answers },
+        sharedLinks: new Set(Object.values(answers).filter((value) => typeof value === "string").map(B.documentLinkKey)) });
     assert.equal(grade().passed, true);
     for (const id of [B.STORYBOARD_LINK_ID, "video", "world", B.STORYBOARD_CONFIRM_ID]) {
         const saved = answers[id];
@@ -251,6 +252,24 @@ test("storyboard instructions add three required links and confirmation without 
         assert.equal(grade().passed, false, `${id} is required`);
         answers[id] = saved;
     }
+});
+
+test("Every Famous Building link must be shared with the teacher before it counts", () => {
+    const content = { worksheets: [{ activity: "The Blueprint Mission" }, { activity: "Build It Better" }, { activity: "Famous Building Challenge" }],
+        activities: [{ documentCheck: B.BLUEPRINT_REVIEW_POLICY, blocks: [{ id: "blueprint-slideshow-link", kind: "studentlink" }] },
+            { blocks: [{ id: "build", kind: "studentlink", title: "Build link" }] }, { blocks: [
+                { id: "video", kind: "studentlink", title: "Minecraft video walkthrough share link", driveOnly: true, required: true },
+                { id: "world", kind: "studentlink", title: "Minecraft world share link", driveOnly: true, required: true }] }] };
+    const activity = B.withFilesFoldersLinks(content, "kit-minecraft-builder-kit").activities[2];
+    assert.deepEqual(activity.blocks.filter((block) => block.kind === "studentlink").map((block) => [block.id, block.teacherShare]),
+        [[B.STORYBOARD_LINK_ID, true], ["video", true], ["world", true]]);
+    const drive = (id) => `https://drive.google.com/file/d/${id}/view`;
+    const answers = { [B.STORYBOARD_LINK_ID]: "https://docs.google.com/presentation/d/slides/edit", video: drive("video"), world: drive("world"),
+        [B.STORYBOARD_CONFIRM_ID]: true };
+    const grade = (sharedLinks) => B.grade(activity, answers, {}, { content, index: 2, responses: { "2-blocks": answers }, sharedLinks });
+    const all = Object.values(answers).filter((value) => typeof value === "string").map(B.documentLinkKey);
+    assert.equal(grade(new Set(all)).passed, true);
+    assert.equal(grade(new Set(all.filter((key) => key !== B.documentLinkKey(drive("video"))))).passed, false, "An unshared walkthrough video blocks completion");
 });
 
 test("Teacher Review lists the Famous Building Challenge walkthrough links read-only", async (t) => {
@@ -272,15 +291,16 @@ test("Teacher Review lists the Famous Building Challenge walkthrough links read-
     } };
     const app = express();
     createDocumentVerification({ pool, normalizeEmail: (value) => String(value || "").toLowerCase(),
+        sharedLinkKeys: async () => new Set([B.documentLinkKey("https://docs.google.com/presentation/d/slides/edit")]),
         getStudentDocumentCheck: async () => null, requireAdminAccess: (_req, _res, next) => next() }).register(app);
     const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
     t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
     const kit = (await (await fetch(`http://127.0.0.1:${server.address().port}/api/admin/kit-submissions?kits=kit-minecraft-builder-kit`)).json()).kits[0];
     assert.deepEqual(kit.activities.map((activity) => [activity.title, activity.submissionType]),
         [["The Blueprint Mission", "slideshow"], ["Famous Building Challenge", "links"]], "Build It Better is not listed");
-    assert.deepEqual(kit.students["a@school.nz"][2].links.map((link) => [link.title, link.url]), [
-        ["Updated Blueprint Slideshow share link", "https://docs.google.com/presentation/d/slides/edit"],
-        ["Minecraft video walkthrough share link", drive("video")]], "Unsafe links are not shown");
+    assert.deepEqual(kit.students["a@school.nz"][2].links.map((link) => [link.title, link.url, link.shared]), [
+        ["Updated Blueprint Slideshow share link", "https://docs.google.com/presentation/d/slides/edit", true],
+        ["Minecraft video walkthrough share link", drive("video"), false]], "Unsafe links are not shown; unshared links are flagged");
 });
 
 test("storyboard prefill copies the saved Activity 1 slideshow link into an empty field and preserves existing answers", () => {

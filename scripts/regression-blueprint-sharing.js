@@ -85,3 +85,18 @@ test("document sharing accepts Google Docs but not other Google file types", asy
     await share("application/vnd.google-apps.document");
     await assert.rejects(share("application/vnd.google-apps.spreadsheet"), /Google Doc, Word document or PDF/);
 });
+
+test("file sharing accepts videos and world files but not folders", async () => {
+    const { createFileSharing } = require("../practical-skills/blueprint-sharing");
+    const posted = [];
+    const share = (mimeType) => createFileSharing({
+        normalizeEmail: value => String(value || "").trim().toLowerCase(), schoolDomain: "school.nz",
+        getTeachers: async () => ["teacher@school.nz"], verifyDriveTokenForStudent: async () => {},
+        driveApiRequest: async (path, options) => !path.endsWith("/permissions") ? { id: "file-id", mimeType, capabilities: { canShare: true } }
+            : options.method === "POST" ? (posted.push(options.body), { id: "permission-id", ...options.body }) : { permissions: [] }
+    })({ studentEmail: "student@school.nz", documentKey: "google-file:file-id", driveAccessToken: "student-token" });
+    await share("video/mp4");
+    await share("application/octet-stream");
+    assert.deepEqual(posted.map((body) => [body.emailAddress, body.role]), [["teacher@school.nz", "reader"], ["teacher@school.nz", "reader"]]);
+    await assert.rejects(share("application/vnd.google-apps.folder"), /not a folder/);
+});

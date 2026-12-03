@@ -23,7 +23,7 @@
     }
     function linkStatus(b, value, url) {
         return b.driveFolderOnly ? "Paste a Google Drive folder HTTPS link, not a file link. This checks the URL only, not sharing permissions or project contents."
-            : b.teacherShare ? "Paste your Google Docs HTTPS link, then select Share with teacher. It counts only after DTECH-HUB confirms your teacher can open it."
+            : b.teacherShare ? "Paste your Google sharing link, then select Share with teacher. It counts only after DTECH-HUB confirms your teacher can open it."
             : b.driveOnly ? "Paste a Google Drive or Google Docs HTTPS link. This checks the URL only, not sharing permissions or completed work."
             : String(value || "").trim() && !url ? "Enter a full HTTPS link, without a username or password in the URL."
             : "Paste one HTTPS link. This checks the URL only, not sharing permissions or completed work.";
@@ -218,7 +218,7 @@
                 const status = section.querySelector("[data-teacher-share-status]");
                 const shown = status.textContent;
                 options.onShareStatus(b.id).then((result) => {
-                    if (status.textContent === shown && result?.shared) status.textContent = "Shared — your teacher can open this document.";
+                    if (status.textContent === shown && result?.shared) status.textContent = "Shared — your teacher can open this link.";
                 }).catch(() => {});
             }
             if (b.kind === "studentlink" && b.teacherShare) section.querySelector("[data-share-with-teacher]")?.addEventListener("click", async (event) => {
@@ -228,7 +228,7 @@
                 try {
                     if (!options.onShareLink) throw new Error("Open the live activity to share your link.");
                     await options.onShareLink(b.id);
-                    status.textContent = "Shared — your teacher can open this document.";
+                    status.textContent = "Shared — your teacher can open this link.";
                 } catch (error) {
                     status.textContent = `Not shared: ${error.message}`;
                 } finally { button.disabled = false; }

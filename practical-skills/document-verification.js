@@ -11,7 +11,7 @@ const TEACHER_ONLY = new Set([DRAWING_POLICY, BLUEPRINT_POLICY]);
 function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
     syncCompletion, getRequestUserEmail, normalizeEmail, schoolDomain, verifyDriveTokenForStudent,
     driveApiRequest, requireAdminAccess, canReview, autoEmailKitCertificate, notifySubmission = async () => false,
-    fileSubmission = async () => ({ filed: false }), fetchFile = fetch, blueprintTeams, shareBlueprint }) {
+    fileSubmission = async () => ({ filed: false }), fetchFile = fetch, blueprintTeams, shareBlueprint, sharedLinkKeys }) {
     let schema, submissionSchema, commentSchema;
     async function ensureCommentSchema() {
         if (!commentSchema) commentSchema = pool.query(`CREATE TABLE IF NOT EXISTS practical_skills_drawing_comments (
@@ -406,8 +406,13 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                         students[email] = Object.fromEntries(await Promise.all(activities.map(async ({ index, activity }) => {
                             if (linksOnly(activity, index)) {
                                 const answers = B.savedAnswers(activity, index, row.responses || {});
-                                return [index, { links: linkBlocks(activity).map((block) => ({ title: block.title || "Student link",
-                                    url: B.studentUrl(answers[block.id], block.driveOnly, block.driveFolderOnly) })).filter((link) => link.url) }];
+                                const shared = B.needsSharedLinks(activity, answers) && sharedLinkKeys ? await sharedLinkKeys(email) : null;
+                                return [index, { links: linkBlocks(activity).map((block) => {
+                                    const url = B.studentUrl(answers[block.id], block.driveOnly, block.driveFolderOnly);
+                                    const share = block.teacherShare === true && url && B.isGoogleLink(url)
+                                        ? { shared: Boolean(shared && (shared instanceof Set ? shared : new Set(shared)).has(B.documentLinkKey(url))) } : {};
+                                    return { title: block.title || "Student link", url, ...share };
+                                }).filter((link) => link.url) }];
                             }
                             const { url, documentKey } = submission(activity, index, row.responses || {});
                             const mine = (list) => list.find((entry) => current(entry, email, row.started_at) &&

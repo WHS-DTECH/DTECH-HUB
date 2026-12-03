@@ -113,7 +113,10 @@ In Files & Folders, Google Docs/Drive link fields (`teacherShare: true`, e.g.
 the Rattlesnakes Google field) show **Share with teacher**. It calls
 `POST /api/practical-skills/blocks/:kitId/:activityIndex/share-link/:blockId`
 with the student's Drive token, gives the DTECH Lead Teacher viewer access and
-stores a receipt in `practical_skills_shared_links`. The Google link earns its
+stores a receipt in `practical_skills_shared_links`. The Minecraft Builder Kit
+Famous Building Challenge slideshow, walkthrough video and world links use the same
+flow but accept any Google Drive file except folders; Teacher Review flags each
+such link as Shared with teacher or Not shared yet. The Google link earns its
 tick only while a receipt exists for that exact file; a failed share or a
 changed link is not accepted. OneDrive links are not permission-checked.
 Ticks are tied to the current link and progress reset. There is no automatic

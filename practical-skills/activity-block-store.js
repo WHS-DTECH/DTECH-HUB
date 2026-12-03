@@ -9,7 +9,7 @@ function registerActivityBlocks(app, deps) {
         getStudentKitDocument, saveStudentKitDocument, getStudentProgrammeFolder, ensureStudentCourseFolders,
         driveGetLiveFile, driveFindFileByNameInFolder, driveCopyFile, verifyDriveTokenForStudent, withResearchReportLock,
         driveEnsureFolder, driveUploadBinaryFile, driveApiRequest, upload, savePracticalSkillsKitContent, documentVerification,
-        sharedLinkReceipts, shareDocument
+        sharedLinkReceipts, shareDocument, shareFile
     } = deps;
     function email(req, res) {
         const value = normalizeEmail(getRequestUserEmail(req));
@@ -161,12 +161,14 @@ function registerActivityBlocks(app, deps) {
             if (!block) return res.status(404).json({ error: "This link field does not share with your teacher." });
             const value = effectiveAnswers[block.id];
             if (!B.studentUrl(value, block.driveOnly, block.driveFolderOnly) || !B.isGoogleLink(value)) {
-                return res.status(422).json({ error: "Paste your Google Docs sharing link before selecting Share with teacher." });
+                return res.status(422).json({ error: "Paste your Google sharing link before selecting Share with teacher." });
             }
-            if (!shareDocument || !sharedLinkReceipts) return res.status(503).json({ error: "Teacher sharing is unavailable. Ask your teacher for help." });
+            // Minecraft Builder evidence includes videos and .mcworld files, so any Drive file may be shared there.
+            const share = req.params.kitId === "kit-minecraft-builder-kit" ? shareFile : shareDocument;
+            if (!share || !sharedLinkReceipts) return res.status(503).json({ error: "Teacher sharing is unavailable. Ask your teacher for help." });
             const documentKey = B.documentLinkKey(value);
             try {
-                await shareDocument({ studentEmail: student, documentKey, driveAccessToken: String(req.body?.driveAccessToken || "").trim() });
+                await share({ studentEmail: student, documentKey, driveAccessToken: String(req.body?.driveAccessToken || "").trim() });
             } catch (error) {
                 await finish().catch(() => {});
                 throw error;

@@ -9,6 +9,10 @@ const DOCUMENT = { tag: "link-sharing", noun: "document",
     missingLink: "Paste a Google Docs or Google Drive file link before sharing it.",
     wrongType: "The saved link must point to an available Google Doc, Word document or PDF in Google Drive." };
 
+const ANY_FILE = { tag: "link-sharing", noun: "file", mimeTypes: null,
+    missingLink: "Paste a Google Drive file link before sharing it.",
+    wrongType: "The saved link must point to an available file in Google Drive, not a folder." };
+
 function createTeacherFileSharing({ verifyDriveTokenForStudent, driveApiRequest, getTeachers, normalizeEmail, schoolDomain }, kind) {
     const { tag, noun } = kind;
     return async function shareWithTeacher({ studentEmail, documentKey, driveAccessToken }) {
@@ -37,8 +41,9 @@ function createTeacherFileSharing({ verifyDriveTokenForStudent, driveApiRequest,
             console.error(`[${tag}] Could not read ${noun} metadata:`, error.status || error.name);
             throw Object.assign(new Error(`Google Drive could not open this ${noun} with your account. Ask the owner to share it with you and your teacher.`), { status: 422 });
         }
-        if (file.id !== id || file.trashed ||         !kind.mimeTypes.includes(file.mimeType)) {
-                    throw Object.assign(new Error(kind.wrongType), { status: 422 });
+        if (file.id !== id || file.trashed || file.mimeType === "application/vnd.google-apps.folder" ||
+            (kind.mimeTypes && !kind.mimeTypes.includes(file.mimeType))) {
+            throw Object.assign(new Error(kind.wrongType), { status: 422 });
         }
         try {
             let pageToken;
@@ -70,5 +75,6 @@ function createTeacherFileSharing({ verifyDriveTokenForStudent, driveApiRequest,
 
 function createBlueprintSharing(deps) { return createTeacherFileSharing(deps, SLIDESHOW); }
 function createDocumentSharing(deps) { return createTeacherFileSharing(deps, DOCUMENT); }
+function createFileSharing(deps) { return createTeacherFileSharing(deps, ANY_FILE); }
 
-module.exports = { createBlueprintSharing, createDocumentSharing };
+module.exports = { createBlueprintSharing, createDocumentSharing, createFileSharing };

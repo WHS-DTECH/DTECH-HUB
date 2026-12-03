@@ -16702,6 +16702,7 @@ const documentVerification = require("./practical-skills/document-verification")
   getRequestUserEmail, normalizeEmail, schoolDomain: SCHOOL_EMAIL_DOMAIN,
   verifyDriveTokenForStudent, driveApiRequest, requireAdminAccess, autoEmailKitCertificate, canReview: canManagePracticalSchedule,
   notifySubmission: notifyKitSubmission, fileSubmission: fileKitDrawingSubmission, blueprintTeams,
+  sharedLinkKeys: (email) => sharedLinkReceipts.keys(email),
   shareBlueprint: require("./practical-skills/blueprint-sharing").createBlueprintSharing({
     verifyDriveTokenForStudent, driveApiRequest, normalizeEmail, schoolDomain: SCHOOL_EMAIL_DOMAIN,
     getTeachers: () => getPracticalSkillsCertificateTeacherRecipients({ strict: true })
@@ -16719,6 +16720,10 @@ require("./practical-skills/activity-block-store").registerActivityBlocks(app, {
   driveGetLiveFile, driveFindFileByNameInFolder, driveCopyFile, verifyDriveTokenForStudent,
   withResearchReportLock, driveEnsureFolder, driveUploadBinaryFile, driveApiRequest, documentVerification, sharedLinkReceipts,
   shareDocument: require("./practical-skills/blueprint-sharing").createDocumentSharing({
+    verifyDriveTokenForStudent, driveApiRequest, normalizeEmail, schoolDomain: SCHOOL_EMAIL_DOMAIN,
+    getTeachers: () => getPracticalSkillsCertificateTeacherRecipients({ strict: true })
+  }),
+  shareFile: require("./practical-skills/blueprint-sharing").createFileSharing({
     verifyDriveTokenForStudent, driveApiRequest, normalizeEmail, schoolDomain: SCHOOL_EMAIL_DOMAIN,
     getTeachers: () => getPracticalSkillsCertificateTeacherRecipients({ strict: true })
   }),

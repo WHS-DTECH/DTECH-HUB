@@ -152,18 +152,19 @@
             "Save your video: Save the recording in your Google Drive-backed Videos folder.",
             "Export your world: Export the latest version of your Minecraft construction as a .mcworld file.",
             "Share your work: Check that your teacher can access your updated Blueprint Slideshow, video walkthrough and exported Minecraft world.",
-            "Submit your evidence: Paste all three Google Drive share links into the Licence Kit."
+            "Submit your evidence: Paste all three Google Drive share links into the Licence Kit, then select Share with teacher under each link."
         ].join("\n");
         const teamText = "Your team may share a Blueprint Slideshow, Minecraft world and walkthrough video, provided each student's contribution is identified and shown.\n\nEvery team member must submit all three links in their own activity.";
         const change = (block, values) => Object.entries(values).every(([key, value]) => block[key] === value)
             ? block : { ...block, ...values };
         let blocks = activity.blocks.map((block) =>
             block.kind === "tasks" && /^your steps$/i.test(block.title || "") ? change(block, { text: steps, boldHeadings: true }) :
-            block.kind === "text" && /^working in a team\?$/i.test(block.title || "") ? change(block, { text: teamText }) : block);
+            block.kind === "text" && /^working in a team\?$/i.test(block.title || "") ? change(block, { text: teamText }) :
+            block.kind === "studentlink" && block.driveOnly && !block.driveFolderOnly ? change(block, { teacherShare: true }) : block);
         const additions = [
             { id: STORYBOARD_LINK_ID, kind: "studentlink", title: "Updated Blueprint Slideshow share link",
-                text: "Paste the Google sharing link to your updated Blueprint Slideshow. Make sure your teacher can open it.",
-                required: true, driveOnly: true },
+                text: "Paste the Google sharing link to your updated Blueprint Slideshow, then select Share with teacher.",
+                required: true, driveOnly: true, teacherShare: true },
             { id: STORYBOARD_CONFIRM_ID, kind: "checkbox", title: "Storyboard confirmation",
                 text: "I have added and labelled my building screenshots at the end of the Blueprint Slideshow.", required: true }
         ];

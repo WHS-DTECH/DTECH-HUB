@@ -326,10 +326,13 @@
                         const links = Array.isArray(entry?.links) ? entry.links : [];
                         if (!links.length) node("span", "No link", linksCell, "submission-note");
                         for (const saved of links) {
-                            const link = node("a", saved.title, node("div", undefined, linksCell));
+                            const line = node("div", undefined, linksCell);
+                            const link = node("a", saved.title, line);
                             link.href = saved.url;
                             link.target = "_blank";
                             link.rel = "noopener noreferrer";
+                            if (typeof saved.shared === "boolean") node("span", saved.shared ? " Shared with teacher" : " Not shared yet",
+                                line, saved.shared ? "submission-submitted" : "submission-saved");
                         }
                         continue;
                     }
