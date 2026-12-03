@@ -21,6 +21,14 @@
             <span>In OneDrive: open your document, choose <strong>Share</strong> &rarr; <strong>Copy link</strong>, then paste that link here.</span>
         </div>`;
     }
+    function linkStatus(b, value, url) {
+        return b.driveFolderOnly ? "Paste a Google Drive folder HTTPS link, not a file link. This checks the URL only, not sharing permissions or project contents."
+            : b.teacherShare ? "Paste your Google Docs HTTPS link, then select Share with teacher. It counts only after DTECH-HUB confirms your teacher can open it."
+            : b.driveOnly ? "Paste a Google Drive or Google Docs HTTPS link. This checks the URL only, not sharing permissions or completed work."
+            : String(value || "").trim() && !url ? "Enter a full HTTPS link, without a username or password in the URL."
+            : "Paste one HTTPS link. This checks the URL only, not sharing permissions or completed work.";
+    }
+    const SHARE_PENDING = "Not shared yet. Select Share with teacher and allow Google Drive access.";
     function markup(blocks, answers, readOnly, { renderImage, renderIllustrations, renderAfterTask, renderAfterBlock, unityEditor, noGoogleLinks } = {}) {
         return blocks.map((b) => {
             const value = answers[b.id];
@@ -53,8 +61,12 @@
                 const studentLink = B.studentUrl(value, b.driveOnly, b.driveFolderOnly);
                 body = `${b.text ? `<p class="activity-block-text">${e(b.text)}</p>` : ""}
                     <label>${b.driveFolderOnly ? e(b.title) : "Your link"}<input type="url" data-student-link maxlength="5000" aria-invalid="${Boolean(typeof value === "string" && value.trim()) && !studentLink}" placeholder="${b.driveFolderOnly ? "https://drive.google.com/drive/folders/..." : "https://..."}" value="${e(typeof value === "string" ? value : "")}" ${disabled}></label>
-                    <p class="activity-block-status" data-link-status role="status">${b.driveFolderOnly ? "Paste a Google Drive folder HTTPS link, not a file link. This checks the URL only, not sharing permissions or project contents." : b.driveOnly ? "Paste a Google Drive or Google Docs HTTPS link. This checks the URL only, not sharing permissions or completed work." : value && !studentLink ? "Enter a full HTTPS link, without a username or password in the URL." : "Paste one HTTPS link. This checks the URL only, not sharing permissions or completed work."}</p>
+                    <p class="activity-block-status" data-link-status role="status">${linkStatus(b, value, studentLink)}</p>
                                         ${(b.noGoogleLinks ?? noGoogleLinks) ? googleWarning(value) : ""}
+                                        ${b.teacherShare ? `<div data-teacher-share ${studentLink && B.isGoogleLink?.(value) ? "" : "hidden"}>
+                                            <button type="button" class="worksheet-btn worksheet-btn-primary" data-share-with-teacher ${disabled}>Share with teacher</button>
+                                            <p class="activity-block-status" data-teacher-share-status role="status">${SHARE_PENDING}</p>
+                                        </div>` : ""}
                                         <a class="worksheet-btn worksheet-btn-secondary" data-open-student-link ${studentLink ? `href="${e(studentLink)}"` : "hidden"} target="_blank" rel="noopener noreferrer">Open Link &#8599;</a>`;
             }
             if (b.kind === "image") body = link ? (renderImage ? renderImage(b) : `<figure><img src="${e(link)}" alt="${e(b.alt)}" loading="lazy"><figcaption>${e(b.caption)}${b.attribution ? `<br>${e(b.attribution)}` : ""}</figcaption></figure>`) : "<p>Enter an HTTPS image link to preview.</p>";
@@ -181,15 +193,14 @@
                     if (url) open.href = url;
                     else open.removeAttribute("href");
                     input.setAttribute("aria-invalid", String(Boolean(input.value.trim()) && !url));
-                    section.querySelector("[data-link-status]").textContent = b.driveFolderOnly
-                        ? "Paste a Google Drive folder HTTPS link, not a file link. This checks the URL only, not sharing permissions or project contents."
-                        : b.driveOnly
-                        ? "Paste a Google Drive or Google Docs HTTPS link. This checks the URL only, not sharing permissions or completed work."
-                        : input.value.trim() && !url
-                            ? "Enter a full HTTPS link, without a username or password in the URL."
-                            : "Paste one HTTPS link. This checks the URL only, not sharing permissions or completed work.";
+                    section.querySelector("[data-link-status]").textContent = linkStatus(b, input.value, url);
                     const warning = section.querySelector("[data-google-link-warning]");
                     if (warning) warning.hidden = !B.isGoogleLink?.(input.value);
+                    const share = section.querySelector("[data-teacher-share]");
+                    if (share) {
+                        share.hidden = !url || !B.isGoogleLink?.(input.value);
+                        section.querySelector("[data-teacher-share-status]").textContent = SHARE_PENDING;
+                    }
                     changed(b, input.value);
                 } else if (b.kind === "checkbox") changed(b, input.checked);
                 else if (b.kind === "question") {
@@ -202,6 +213,25 @@
                     changed(b, value);
                     if (b.responseKey) options.onLegacyChange?.(b.responseKey, value);
                 }
+            });
+            if (b.kind === "studentlink" && b.teacherShare && options.onShareStatus && !section.querySelector("[data-teacher-share]")?.hidden) {
+                const status = section.querySelector("[data-teacher-share-status]");
+                const shown = status.textContent;
+                options.onShareStatus(b.id).then((result) => {
+                    if (status.textContent === shown && result?.shared) status.textContent = "Shared — your teacher can open this document.";
+                }).catch(() => {});
+            }
+            if (b.kind === "studentlink" && b.teacherShare) section.querySelector("[data-share-with-teacher]")?.addEventListener("click", async (event) => {
+                const button = event.currentTarget, status = section.querySelector("[data-teacher-share-status]");
+                button.disabled = true;
+                status.textContent = "Sharing with your teacher…";
+                try {
+                    if (!options.onShareLink) throw new Error("Open the live activity to share your link.");
+                    await options.onShareLink(b.id);
+                    status.textContent = "Shared — your teacher can open this document.";
+                } catch (error) {
+                    status.textContent = `Not shared: ${error.message}`;
+                } finally { button.disabled = false; }
             });
             if (b.kind === "document") section.querySelector("[data-create-document]").addEventListener("click", async (event) => {
                 const button = event.currentTarget, status = section.querySelector("[role=status]");

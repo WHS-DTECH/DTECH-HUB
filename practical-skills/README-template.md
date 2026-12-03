@@ -109,6 +109,13 @@ filters. `GET /api/admin/kit-submissions?kits=` returns the list data.
 Files & Folders Kit activities appear there as read-only `submissionType:
 "links"` columns listing every saved, safe student link for each activity;
 there is no student Submit step, feedback box or teacher Completed tick.
+In Files & Folders, Google Docs/Drive link fields (`teacherShare: true`, e.g.
+the Rattlesnakes Google field) show **Share with teacher**. It calls
+`POST /api/practical-skills/blocks/:kitId/:activityIndex/share-link/:blockId`
+with the student's Drive token, gives the DTECH Lead Teacher viewer access and
+stores a receipt in `practical_skills_shared_links`. The Google link earns its
+tick only while a receipt exists for that exact file; a failed share or a
+changed link is not accepted. OneDrive links are not permission-checked.
 Ticks are tied to the current link and progress reset. There is no automatic
 shape check. Existing link IDs and response keys are retained; the upgrade
 (`drawingCheckVersion: 2`) replaces the shape instructions by ID, adds images

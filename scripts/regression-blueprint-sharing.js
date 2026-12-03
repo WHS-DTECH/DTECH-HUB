@@ -73,3 +73,15 @@ test("does not guess teacher or silently submit when sharing is denied", async (
     await assert.rejects(fixture({ failCreate: true }).run(), error =>
         error.status === 502 && !error.message.includes("private upstream error"));
 });
+
+test("document sharing accepts Google Docs but not other Google file types", async () => {
+    const { createDocumentSharing } = require("../practical-skills/blueprint-sharing");
+    const share = (mimeType) => createDocumentSharing({
+        normalizeEmail: value => String(value || "").trim().toLowerCase(), schoolDomain: "school.nz",
+        getTeachers: async () => ["teacher@school.nz"], verifyDriveTokenForStudent: async () => {},
+        driveApiRequest: async (path, options) => !path.endsWith("/permissions") ? { id: "doc-id", mimeType, capabilities: { canShare: true } }
+            : options.method === "POST" ? { id: "permission-id", ...options.body } : { permissions: [] }
+    })({ studentEmail: "student@school.nz", documentKey: "google-file:doc-id", driveAccessToken: "student-token" });
+    await share("application/vnd.google-apps.document");
+    await assert.rejects(share("application/vnd.google-apps.spreadsheet"), /Google Doc, Word document or PDF/);
+});

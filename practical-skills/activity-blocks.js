@@ -57,6 +57,10 @@
     // OneDrive submissions reject Google links; Rattlesnakes also collects the earlier Google Docs copy.
     const RETIRED_PASSAGE_CHECKS = new Set(["rattlesnakes-v1", "weathering-storm-v1", "bibliography-v1"]);
     const GOOGLE_LINK_MESSAGE = "This is a Google Drive link. Save this document in your OneDrive (Documents > JuniorDTECH > Word Processing) and paste its OneDrive sharing link instead.";
+    const TEACHER_SHARE_MESSAGE = "Link saved. Select Share with teacher and allow Google Drive access so your teacher can open it.";
+    function needsSharedLinks(activity, answers) {
+        return (activity?.blocks || []).some((b) => b.kind === "studentlink" && b.teacherShare === true && isGoogleLink(answers?.[b.id]));
+    }
     function isGoogleLink(value) {
         const safe = studentUrl(value);
         if (!safe) return false;
@@ -88,7 +92,7 @@
                     blocks = blocks.map((b) => b === google ? update(b, {
                         title: "Share the Google Docs link for Rattlesnakes",
                         text: "Share your Google Docs document so your teacher can open it, then paste its Google sharing link here.",
-                        required: true, driveOnly: true, driveFolderOnly: false, noGoogleLinks: false
+                        required: true, driveOnly: true, driveFolderOnly: false, noGoogleLinks: false, teacherShare: true
                     }) : b);
                     const submission = update(onedrive || { id: "rattlesnakes-onedrive-link", kind: "studentlink" }, {
                         title: "Share the OneDrive link for Rattlesnakes",
@@ -102,7 +106,8 @@
                     if (next.length !== blocks.length || next.some((b, i) => b !== blocks[i])) blocks = next;
                 }
             }
-            blocks = blocks.map((b) => b.kind === "studentlink" && !b.required ? { ...b, required: true } : b);
+            blocks = blocks.map((b) => b.kind === "studentlink" && (!b.required || (b.driveOnly && b.teacherShare !== true))
+                ? { ...b, required: true, ...(b.driveOnly ? { teacherShare: true } : {}) } : b);
             const { documentCheck: previousCheck, ...rest } = activity;
             const documentCheck = RETIRED_PASSAGE_CHECKS.has(previousCheck) ? undefined : previousCheck;
             if (activity.completionMode !== "auto" || activity.uniqueDocumentLinks !== true || activity.noGoogleLinks !== true ||
@@ -383,7 +388,7 @@
             for (const key of ["title", "text", "url", "alt", "caption", "attribution", "entries", "fileName", "responseKey"]) {
                 if (b[key] !== undefined && (typeof b[key] !== "string" || b[key].length > (key === "text" ? 20000 : 5000))) throw new Error(`${types[b.kind]}: ${key} must be text within the size limit.`);
             }
-            for (const key of ["required", "editable", "numbered", "driveOnly", "driveFolderOnly", "noGoogleLinks"]) if (b[key] !== undefined && typeof b[key] !== "boolean") throw new Error("Block options must be true or false.");
+            for (const key of ["required", "editable", "numbered", "driveOnly", "driveFolderOnly", "noGoogleLinks", "teacherShare"]) if (b[key] !== undefined && typeof b[key] !== "boolean") throw new Error("Block options must be true or false.");
             if (["link", "resource", "image"].includes(b.kind) && !safeUrl(b.url)) throw new Error(`${types[b.kind]}: enter a full HTTPS link.`);
             if (b.kind === "image" && !String(b.alt || "").trim()) throw new Error("Images need alternative text.");
             if (b.kind === "document" && (!safeUrl(b.url) || !/^https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/[a-zA-Z0-9_-]{20,}(?:[/?#]|$)/.test(b.url || ""))) throw new Error("Create Document needs a Google Docs template link.");
@@ -441,6 +446,11 @@
                         : "This file is also linked in another activity. Submit a different document or PDF for each activity.";
                 }
             }
+            if (b.kind === "studentlink" && passed && b.teacherShare === true && isGoogleLink(value)) {
+                const key = documentLinkKey(value), shared = context.sharedLinks;
+                passed = Boolean(shared && (typeof shared.has === "function" ? shared.has(key) : shared.includes?.(key)));
+                if (!passed) message = TEACHER_SHARE_MESSAGE;
+            }
             if (b.kind === "studentlink" && passed && activity.documentCheck &&
                 b === reviewLinkBlock(activity)) {
                 const receipt = context.documentVerification;
@@ -485,7 +495,7 @@
         return { passed: required.length > 0 && results.every((r) => r.passed), results };
     }
     return { types, interactive, escape, safeUrl, studentUrl, specialised, initialBlocks, savedAnswers, publicActivity, entries, puzzle, validate, grade,
-        withFilesFoldersLinks, withGoogleDrawingsLinks, documentLinkKey, reviewLinkBlock, isGoogleLink, GOOGLE_LINK_MESSAGE,
+        withFilesFoldersLinks, withGoogleDrawingsLinks, documentLinkKey, reviewLinkBlock, isGoogleLink, GOOGLE_LINK_MESSAGE, TEACHER_SHARE_MESSAGE, needsSharedLinks,
         STORYBOARD_LINK_ID, STORYBOARD_CONFIRM_ID, storyboardPrefill,
         GOOGLE_DRAWING_POLICY, BLUEPRINT_REVIEW_POLICY };
 });

@@ -8,7 +8,8 @@ function registerActivityBlocks(app, deps) {
         setPracticalSkillsActivityCompletion, syncPracticalSkillsKitCompletion, autoEmailKitCertificate,
         getStudentKitDocument, saveStudentKitDocument, getStudentProgrammeFolder, ensureStudentCourseFolders,
         driveGetLiveFile, driveFindFileByNameInFolder, driveCopyFile, verifyDriveTokenForStudent, withResearchReportLock,
-        driveEnsureFolder, driveUploadBinaryFile, driveApiRequest, upload, savePracticalSkillsKitContent, documentVerification
+        driveEnsureFolder, driveUploadBinaryFile, driveApiRequest, upload, savePracticalSkillsKitContent, documentVerification,
+        sharedLinkReceipts, shareDocument
     } = deps;
     function email(req, res) {
         const value = normalizeEmail(getRequestUserEmail(req));
@@ -30,7 +31,8 @@ function registerActivityBlocks(app, deps) {
         }
         const verification = activity.documentCheck
             ? await documentVerification.get(student, kitId, index, activity, responses) : null;
-        return B.grade(activity, answers, documents, { content, index, responses, documentVerification: verification });
+        return B.grade(activity, answers, documents, { content, index, responses, documentVerification: verification,
+            sharedLinks: B.needsSharedLinks(activity, answers) ? await sharedLinkReceipts?.keys(student) : undefined });
     }
     const base = "/api/practical-skills/blocks/:kitId/:activityIndex";
     async function schoolLicenceSettings(req) {
@@ -102,32 +104,79 @@ function registerActivityBlocks(app, deps) {
             res.status(error.status || 500).json({ error: "Could not load school licence information. Please retry or ask your teacher." });
         }
     });
-    app.post(`${base}/check`, async (req, res) => {
-        const student = email(req, res);
-        if (!student) return;
-        try {
-            const { content, activity } = await load(req);
-            const { kitId, activityIndex } = req.params;
-            const row = (await getAllPracticalSkillsProgressRows(student)).find((r) => r.kit_id === kitId);
-            const key = `${activityIndex}-blocks`;
-            const answers = req.body?.answers;
-            if (!answers || typeof answers !== "object" || Array.isArray(answers) || JSON.stringify(answers).length > 200000) {
-                return res.status(400).json({ error: "Valid block answers are required (up to 200 KB)." });
-            }
-            const effectiveAnswers = B.savedAnswers(activity, activityIndex, { ...row?.responses, [key]: answers });
-            await savePracticalSkillsKitResponses(student, kitId, { ...row?.responses, [key]: effectiveAnswers });
+    async function saveAndGrade(req, student, answers, confirmCompletion) {
+        const { content, activity } = await load(req);
+        const { kitId, activityIndex } = req.params;
+        const row = (await getAllPracticalSkillsProgressRows(student)).find((r) => r.kit_id === kitId);
+        const key = `${activityIndex}-blocks`;
+        if (!answers || typeof answers !== "object" || Array.isArray(answers) || JSON.stringify(answers).length > 200000) {
+            throw Object.assign(new Error("Valid block answers are required (up to 200 KB)."), { status: 400 });
+        }
+        const effectiveAnswers = B.savedAnswers(activity, activityIndex, { ...row?.responses, [key]: answers });
+        await savePracticalSkillsKitResponses(student, kitId, { ...row?.responses, [key]: effectiveAnswers });
+        return { content, activity, row, effectiveAnswers, finish: async () => {
             const grade = await check(student, kitId, activityIndex, activity, effectiveAnswers, content,
                 { ...row?.responses, [key]: effectiveAnswers });
             let saved;
             if (activity.completionMode === "auto" && !B.specialised(activity)) {
                 saved = await setPracticalSkillsActivityCompletion(student, kitId, Number(activityIndex), grade.passed,
-                    { passive: req.body.confirmCompletion !== true });
+                    { passive: confirmCompletion !== true });
                 const synced = await syncPracticalSkillsKitCompletion(student, kitId, content);
                 if (synced) saved = synced;
                 if (grade.passed) void autoEmailKitCertificate(req, kitId);
             }
-            res.json({ ...grade, completedActivities: saved?.completed_activities || row?.completed_activities || {} });
+            return { ...grade, completedActivities: saved?.completed_activities || row?.completed_activities || {} };
+        } };
+    }
+    app.post(`${base}/check`, async (req, res) => {
+        const student = email(req, res);
+        if (!student) return;
+        try {
+            const { finish } = await saveAndGrade(req, student, req.body?.answers, req.body?.confirmCompletion === true);
+            res.json(await finish());
         } catch (error) { res.status(error.status || 500).json({ error: error.message || "Could not check activity blocks." }); }
+    });
+    app.get(`${base}/share-link/:blockId`, async (req, res) => {
+        res.set("Cache-Control", "private, no-store");
+        const student = email(req, res);
+        if (!student) return;
+        try {
+            const { activity } = await load(req);
+            const block = activity.blocks.find((b) => b.id === req.params.blockId && b.kind === "studentlink" && b.teacherShare === true);
+            if (!block) return res.status(404).json({ error: "This link field does not share with your teacher." });
+            const row = (await getAllPracticalSkillsProgressRows(student)).find((r) => r.kit_id === req.params.kitId);
+            const value = B.savedAnswers(activity, req.params.activityIndex, row?.responses)[block.id];
+            const key = B.isGoogleLink(value) ? B.documentLinkKey(value) : "";
+            res.json({ shared: Boolean(key && sharedLinkReceipts && (await sharedLinkReceipts.keys(student)).has(key)) });
+        } catch (error) { res.status(error.status || 500).json({ error: error.message || "Could not check sharing." }); }
+    });
+    // Shares a saved Google link with the DTECH Lead Teacher; the link only counts once Google confirms access.
+    app.post(`${base}/share-link/:blockId`, async (req, res) => {
+        res.set("Cache-Control", "private, no-store");
+        const student = email(req, res);
+        if (!student) return;
+        try {
+            const { activity, effectiveAnswers, finish } = await saveAndGrade(req, student, req.body?.answers, false);
+            const block = activity.blocks.find((b) => b.id === req.params.blockId && b.kind === "studentlink" && b.teacherShare === true);
+            if (!block) return res.status(404).json({ error: "This link field does not share with your teacher." });
+            const value = effectiveAnswers[block.id];
+            if (!B.studentUrl(value, block.driveOnly, block.driveFolderOnly) || !B.isGoogleLink(value)) {
+                return res.status(422).json({ error: "Paste your Google Docs sharing link before selecting Share with teacher." });
+            }
+            if (!shareDocument || !sharedLinkReceipts) return res.status(503).json({ error: "Teacher sharing is unavailable. Ask your teacher for help." });
+            const documentKey = B.documentLinkKey(value);
+            try {
+                await shareDocument({ studentEmail: student, documentKey, driveAccessToken: String(req.body?.driveAccessToken || "").trim() });
+            } catch (error) {
+                await finish().catch(() => {});
+                throw error;
+            }
+            await sharedLinkReceipts.record(student, documentKey);
+            res.json({ ...(await finish()), shared: true, documentKey });
+        } catch (error) {
+            if (!error.status) console.error("[link-sharing] Could not share link:", error.message);
+            res.status(error.status || 500).json({ error: error.message || "Could not share this link with your teacher." });
+        }
     });
     app.post(`${base}/documents/:blockId`, async (req, res) => {
         const student = email(req, res);

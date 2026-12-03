@@ -25,6 +25,7 @@ const answer = (content, index, url) => Object.fromEntries(content.activities[in
     .map((b) => [b.id, b.driveOnly ? `https://docs.google.com/document/d/google-copy-${index}/edit` : url]));
 const responses = (content) => Object.fromEntries(content.activities.map((_a, i) => [`${i}-blocks`, answer(content, i, link(i))]));
 const policies = ["rattlesnakes-v1", "weathering-storm-v1", "bibliography-v1"];
+const sharedLinks = new Set([0, 1, 2, 3, 4].map((index) => `google-file:google-copy-${index}`).concat("google-file:original-google-copy"));
 const verified = (index = 0) => ({ policy: policies[index], passed: true, documentKey: B.documentLinkKey(link(index)) });
 
 test("Files & Folders requires all existing links, adds missing submissions and preserves instructions, IDs and other kits", () => {
@@ -64,7 +65,7 @@ test("Files & Folders requires all existing links, adds missing submissions and 
         assert.equal(B.withFilesFoldersLinks(content), content, "Repeated loading does not add another field");
         const saved = responses(content);
         const own = saved["0-blocks"];
-        const grade = () => B.grade(activity, own, {}, { content, index: 0, responses: saved });
+        const grade = () => B.grade(activity, own, {}, { content, index: 0, responses: saved, sharedLinks });
         assert.equal(grade().passed, true);
         own["existing-google-link"] = link(0);
         assert.equal(grade().passed, false, "The first field requires a Google share link");
@@ -123,7 +124,7 @@ test("Files & Folders rejects Google Docs and Drive links with OneDrive instruct
     const content = B.withFilesFoldersLinks(stored);
     assert.deepEqual(content.activities.map((activity) => activity.documentCheck), [undefined, undefined, undefined, undefined, undefined]);
     const saved = responses(content);
-    const grade = (index) => B.grade(content.activities[index], saved[`${index}-blocks`], {}, { content, index, responses: saved });
+    const grade = (index) => B.grade(content.activities[index], saved[`${index}-blocks`], {}, { content, index, responses: saved, sharedLinks });
     content.activities.forEach((_a, i) => assert.equal(grade(i).passed, true, "A OneDrive link alone earns the tick"));
     for (const google of ["https://docs.google.com/document/d/abc/edit?usp=sharing", "https://drive.google.com/file/d/abc/view",
         "https://drive.google.com/open?id=abc", "https://DOCS.GOOGLE.COM/document/d/abc/edit", "https://goo.gl/abc"]) {
@@ -146,7 +147,7 @@ test("Files & Folders rejects Google Docs and Drive links with OneDrive instruct
 test("unique links earn individual ticks, duplicates fail both activities and resolving them restores eligibility", () => {
     const content = B.withFilesFoldersLinks(base());
     const saved = responses(content);
-    const grade = (index) => B.grade(content.activities[index], saved[`${index}-blocks`], {}, { content, index, responses: saved, documentVerification: verified(index) });
+    const grade = (index) => B.grade(content.activities[index], saved[`${index}-blocks`], {}, { content, index, responses: saved, documentVerification: verified(index), sharedLinks });
     content.activities.forEach((_a, i) => assert.equal(grade(i).passed, true));
     saved["1-blocks"] = answer(content, 1, link(0).replace("?e=abc", "?e=other"));
     assert.equal(grade(0).passed, false);
@@ -170,6 +171,7 @@ test("server recalculation revokes stale/manual ticks and certificate eligibilit
         ...certificates, ActivityBlocks: B, hasDatabase: false, normalizeEmail: (value) => value,
         memoryPracticalSkillsProgress: new Map(), kitPublication: { available: async () => true },
         documentVerification: { get: async (_email, _kit, index) => verified(Number(index)) },
+        sharedLinkReceipts: { keys: async () => sharedLinks },
         ensurePracticalSkillsProgressRow: async () => row,
         setPracticalSkillsActivityCompletion: async (_email, _kit, index, complete) => {
             if (complete) row.completed_activities[index] = "saved"; else delete row.completed_activities[index];
@@ -267,6 +269,7 @@ test("block save API rejects duplicates, returns all recalculated ticks and acce
         getPracticalSkillsKitDefinition: () => true, getStoredPracticalSkillsKitContent: async () => content,
         getAllPracticalSkillsProgressRows: async () => [row],
         documentVerification: { get: async (_email, _kit, index) => verified(Number(index)) },
+        sharedLinkReceipts: { keys: async () => sharedLinks },
         savePracticalSkillsKitResponses: async (_email, _kit, saved) => { row.responses = saved; },
         setPracticalSkillsActivityCompletion: async (_email, _kit, index, complete) => {
             if (complete) row.completed_activities[index] = "saved"; else delete row.completed_activities[index];
@@ -274,7 +277,7 @@ test("block save API rejects duplicates, returns all recalculated ticks and acce
         },
         syncPracticalSkillsKitCompletion: async () => {
             for (let i = 0; i < 5; i++) {
-                const grade = B.grade(content.activities[i], row.responses[`${i}-blocks`], {}, { content, index: i, responses: row.responses, documentVerification: verified(i) });
+                const grade = B.grade(content.activities[i], row.responses[`${i}-blocks`], {}, { content, index: i, responses: row.responses, documentVerification: verified(i), sharedLinks });
                 if (grade.passed) row.completed_activities[i] = "saved"; else delete row.completed_activities[i];
             }
             return row;
@@ -296,6 +299,68 @@ test("block save API rejects duplicates, returns all recalculated ticks and acce
     result = await save(link(1));
     assert.equal(result.passed, true);
     assert.equal(Object.keys(result.completedActivities).length, 5);
+});
+
+test("Rattlesnakes Google link earns its tick only after DTECH-HUB confirms teacher sharing; OneDrive links are unchanged", async (t) => {
+    const { createSharedLinkReceipts } = require("../practical-skills/shared-link-receipts");
+    const content = B.withFilesFoldersLinks(base());
+    const google = content.activities[0].blocks.find((b) => b.kind === "studentlink" && b.driveOnly);
+    assert.equal(google.teacherShare, true);
+    assert.equal(content.activities[0].blocks.find((b) => b.id === "rattlesnakes-onedrive-link").teacherShare, undefined);
+    B.validate(content.activities[0]);
+    const saved = responses(content);
+    const grade = (index, shared) => B.grade(content.activities[index], saved[`${index}-blocks`], {}, { content, index, responses: saved, sharedLinks: shared });
+    assert.equal(grade(0).passed, false);
+    assert.equal(grade(0).results.find((r) => r.id === google.id).message, B.TEACHER_SHARE_MESSAGE);
+    assert.equal(grade(0, new Set(["google-file:google-copy-0"])).passed, true);
+    saved["0-blocks"][google.id] = "https://docs.google.com/document/d/replacement-copy/edit";
+    assert.equal(grade(0, new Set(["google-file:google-copy-0"])).passed, false, "A changed link needs sharing again");
+    assert.equal(grade(2).passed, true, "OneDrive links do not need a sharing receipt");
+
+    let row = { student_email: "student@school.nz", kit_id: "kit-files", responses: responses(content), completed_activities: {} };
+    const receipts = createSharedLinkReceipts({ pool: null });
+    const shares = [];
+    let shareError = null;
+    const app = express();
+    app.use(express.json());
+    registerActivityBlocks(app, {
+        requireAdminAccess: (_req, res) => res.sendStatus(403),
+        normalizeEmail: (value) => value || "", getRequestUserEmail: () => row.student_email, schoolDomain: "school.nz",
+        getPracticalSkillsKitDefinition: () => true, getStoredPracticalSkillsKitContent: async () => content,
+        getAllPracticalSkillsProgressRows: async () => [row], documentVerification: { get: async () => null },
+        savePracticalSkillsKitResponses: async (_email, _kit, next) => { row.responses = next; },
+        setPracticalSkillsActivityCompletion: async (_email, _kit, index, complete) => {
+            if (complete) row.completed_activities[index] = "saved"; else delete row.completed_activities[index];
+            return row;
+        },
+        syncPracticalSkillsKitCompletion: async () => row, autoEmailKitCertificate: async () => {},
+        sharedLinkReceipts: receipts,
+        shareDocument: async (args) => { shares.push(args); if (shareError) throw shareError; }
+    });
+    const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+    t.after(() => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }));
+    const url = (blockId) => `http://127.0.0.1:${server.address().port}/api/practical-skills/blocks/kit-files/0/share-link/${blockId}`;
+    const share = (blockId, answers) => fetch(url(blockId), { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ driveAccessToken: "student-token", answers }) });
+    const answers = row.responses["0-blocks"];
+
+    shareError = Object.assign(new Error("Your Google account cannot share this document."), { status: 403 });
+    let response = await share(google.id, answers);
+    assert.equal(response.status, 403);
+    assert.match((await response.json()).error, /cannot share/);
+    assert.equal(row.completed_activities[0], undefined, "A failed share never accepts the link");
+    assert.equal((await (await fetch(url(google.id))).json()).shared, false);
+
+    shareError = null;
+    response = await share(google.id, answers);
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.shared, true);
+    assert.equal(result.passed, true);
+    assert.equal(row.completed_activities[0], "saved");
+    assert.deepEqual(shares.at(-1), { studentEmail: "student@school.nz", documentKey: "google-file:google-copy-0", driveAccessToken: "student-token" });
+    assert.equal((await (await fetch(url(google.id))).json()).shared, true);
+    assert.equal((await share("rattlesnakes-onedrive-link", answers)).status, 404, "OneDrive fields are not shared through Google");
 });
 
 test("Teacher Review lists every saved Files & Folders link read-only, without submit or tick state", async (t) => {

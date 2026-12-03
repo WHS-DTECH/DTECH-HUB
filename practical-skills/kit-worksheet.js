@@ -247,6 +247,15 @@
         return `/api/practical-skills/blocks/${encodeURIComponent(state.kitId)}/${index}`;
     }
 
+    function showTeacherShareResults(results) {
+        for (const item of results || []) {
+            const status = document.querySelector(`[data-content-block="${item.id}"] [data-teacher-share-status]`);
+            if (!status) continue;
+            if (item.passed) status.textContent = "Shared — your teacher can open this document.";
+            else if (item.message === window.ActivityBlocks.TEACHER_SHARE_MESSAGE) status.textContent = "Not shared yet. Select Share with teacher and allow Google Drive access.";
+        }
+    }
+
     async function checkBlockAnswers(index, confirmCompletion = false) {
         if (!state.progressLoaded) throw new Error("Your progress has not loaded. Refresh and try again.");
         const email = state.email;
@@ -262,6 +271,7 @@
             if (getSignedInEmail() !== email || revision !== state.blockRevision) return result;
             state.completedActivities = result.completedActivities;
             updateActivityCompleteBar();
+            showTeacherShareResults(result.results);
             if (state.content.activities[index]?.documentCheck === window.ActivityBlocks.BLUEPRINT_REVIEW_POLICY) {
                 document.querySelector("[data-blueprint-team]")?.dispatchEvent(new Event("blueprint-link-saved"));
             }
@@ -874,6 +884,28 @@
                     });
                     if (getSignedInEmail() !== email) throw new Error("Your signed-in account changed. Reopen this activity.");
                     return licence;
+                },
+                onBlockShareStatus: preview ? null : (blockId) => loadJson(`${blockPath(activityIndex)}/share-link/${encodeURIComponent(blockId)}`, {
+                    headers: withAuthHeaders(), cache: "no-store"
+                }),
+                onBlockShareLink: async (blockId) => {
+                    if (!state.progressLoaded) throw new Error("Your progress has not loaded. Refresh and retry.");
+                    const email = state.email;
+                    const token = await getResearchReportDriveToken();
+                    window.clearTimeout(state.blockSaveTimerId);
+                    return queueProgressWrite(async () => {
+                        if (getSignedInEmail() !== email) throw new Error("Your account changed. Reopen this activity.");
+                        const result = await loadJson(`${blockPath(activityIndex)}/share-link/${encodeURIComponent(blockId)}`, {
+                            method: "POST", headers: withAuthHeaders({ "Content-Type": "application/json" }),
+                            body: JSON.stringify({ driveAccessToken: token, answers: state.responses[`${activityIndex}-blocks`] || {} })
+                        });
+                        if (getSignedInEmail() !== email) return result;
+                        state.completedActivities = result.completedActivities;
+                        updateActivityCompleteBar();
+                        showStatusMessage(result.passed ? "Shared with your teacher. Activity complete!"
+                            : result.results.find((r) => !r.passed && r.message)?.message || "Shared with your teacher. Complete the remaining required links to earn your tick.");
+                        return result;
+                    });
                 },
                 onBlockDocument: async (blockId) => {
                     if (!state.progressLoaded) throw new Error("Your progress has not loaded. Refresh and retry.");

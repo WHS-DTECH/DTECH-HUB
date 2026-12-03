@@ -1,16 +1,26 @@
 "use strict";
 
-function createBlueprintSharing({ verifyDriveTokenForStudent, driveApiRequest, getTeachers, normalizeEmail, schoolDomain }) {
-    return async function shareBlueprint({ studentEmail, documentKey, driveAccessToken }) {
+const SLIDESHOW = { tag: "blueprint-sharing", noun: "slideshow", mimeTypes: ["application/vnd.google-apps.presentation"],
+    missingLink: "Use a Google Slides sharing link before submitting.",
+    wrongType: "The saved link must point to an available Google Slides presentation." };
+const DOCUMENT = { tag: "link-sharing", noun: "document",
+    mimeTypes: ["application/vnd.google-apps.document", "application/pdf", "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    missingLink: "Paste a Google Docs or Google Drive file link before sharing it.",
+    wrongType: "The saved link must point to an available Google Doc, Word document or PDF in Google Drive." };
+
+function createTeacherFileSharing({ verifyDriveTokenForStudent, driveApiRequest, getTeachers, normalizeEmail, schoolDomain }, kind) {
+    const { tag, noun } = kind;
+    return async function shareWithTeacher({ studentEmail, documentKey, driveAccessToken }) {
         const id = /^google-file:([a-zA-Z0-9_-]+)$/.exec(String(documentKey || ""))?.[1];
-        if (!id) throw Object.assign(new Error("Use a Google Slides sharing link before submitting."), { status: 422 });
-        if (!driveAccessToken) throw Object.assign(new Error("Allow Google Drive access to share your slideshow with your teacher."), { status: 400 });
+        if (!id) throw Object.assign(new Error(kind.missingLink), { status: 422 });
+        if (!driveAccessToken) throw Object.assign(new Error(`Allow Google Drive access to share your ${noun} with your teacher.`), { status: 400 });
         await verifyDriveTokenForStudent(driveAccessToken, studentEmail);
         let configuredTeachers;
         try {
             configuredTeachers = await getTeachers();
         } catch (error) {
-            console.error("[blueprint-sharing] Could not load teacher settings:", error.name);
+            console.error(`[${tag}] Could not load teacher settings:`, error.name);
             throw Object.assign(new Error("Teacher settings could not be loaded. Please try again or ask an administrator for help."), { status: 503 });
         }
         const teachers = [...new Set(configuredTeachers.map(normalizeEmail))]
@@ -24,11 +34,11 @@ function createBlueprintSharing({ verifyDriveTokenForStudent, driveApiRequest, g
             file = await driveApiRequest(filePath, { accessToken: driveAccessToken,
                 queryParams: { fields: "id,mimeType,trashed,capabilities(canShare)", supportsAllDrives: true } });
         } catch (error) {
-            console.error("[blueprint-sharing] Could not read slideshow metadata:", error.status || error.name);
-            throw Object.assign(new Error("Google Drive could not open this slideshow with your account. Ask the owner to share it with you and your teacher."), { status: 422 });
+            console.error(`[${tag}] Could not read ${noun} metadata:`, error.status || error.name);
+            throw Object.assign(new Error(`Google Drive could not open this ${noun} with your account. Ask the owner to share it with you and your teacher.`), { status: 422 });
         }
-        if (file.id !== id || file.trashed || file.mimeType !== "application/vnd.google-apps.presentation") {
-            throw Object.assign(new Error("The saved link must point to an available Google Slides presentation."), { status: 422 });
+        if (file.id !== id || file.trashed ||         !kind.mimeTypes.includes(file.mimeType)) {
+                    throw Object.assign(new Error(kind.wrongType), { status: 422 });
         }
         try {
             let pageToken;
@@ -43,7 +53,7 @@ function createBlueprintSharing({ verifyDriveTokenForStudent, driveApiRequest, g
                 pageToken = page.nextPageToken;
             } while (pageToken);
             if (!file.capabilities?.canShare) {
-                throw Object.assign(new Error("Your Google account cannot share this slideshow. Ask its owner to share it with the DTECH Lead Teacher."), { status: 403 });
+                throw Object.assign(new Error(`Your Google account cannot share this ${noun}. Ask its owner to share it with the DTECH Lead Teacher.`), { status: 403 });
             }
             const permission = await driveApiRequest(`${filePath}/permissions`, { accessToken: driveAccessToken, method: "POST",
                 queryParams: { supportsAllDrives: true, sendNotificationEmail: false, fields: "id,type,role,emailAddress" },
@@ -52,10 +62,13 @@ function createBlueprintSharing({ verifyDriveTokenForStudent, driveApiRequest, g
                 normalizeEmail(permission.emailAddress) !== teacher) throw new Error("Google did not confirm the permission");
         } catch (error) {
             if (error.status === 403 && error.message.startsWith("Your Google account cannot share")) throw error;
-            console.error("[blueprint-sharing] Could not share slideshow:", error.status || error.name);
-            throw Object.assign(new Error("Google could not confirm teacher access. Ask the slideshow owner to share it with the DTECH Lead Teacher, then try again."), { status: 502 });
+            console.error(`[${tag}] Could not share ${noun}:`, error.status || error.name);
+            throw Object.assign(new Error(`Google could not confirm teacher access. Ask the ${noun} owner to share it with the DTECH Lead Teacher, then try again.`), { status: 502 });
         }
     };
 }
 
-module.exports = { createBlueprintSharing };
+function createBlueprintSharing(deps) { return createTeacherFileSharing(deps, SLIDESHOW); }
+function createDocumentSharing(deps) { return createTeacherFileSharing(deps, DOCUMENT); }
+
+module.exports = { createBlueprintSharing, createDocumentSharing };
