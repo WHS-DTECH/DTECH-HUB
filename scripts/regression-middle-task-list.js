@@ -13,6 +13,8 @@ const html = fs.readFileSync(path.join(root, "task-list.html"), "utf8");
 const templateLibrary = fs.readFileSync(path.join(root, "ProjectPages", "slideshow-template-library.js"), "utf8");
 const activityDetail = fs.readFileSync(path.join(root, "ProjectPages", "activity-detail.js"), "utf8");
 const teacherStudentWork = fs.readFileSync(path.join(root, "teacher-student-work.js"), "utf8");
+const trackerModelSource = fs.readFileSync(path.join(root, "student-work-tracker-model.js"), "utf8");
+const StudentWorkTrackerModel = require("../student-work-tracker-model");
 const standardCard = fs.readFileSync(path.join(root, "assessment-standard-card.js"), "utf8");
 
 {
@@ -201,6 +203,8 @@ const implicationsSummaryStart = teacherStudentWork.indexOf("function createStud
 const implicationsSummaryEnd = teacherStudentWork.indexOf("\nfunction getStudentSummaryChipClass", implicationsSummaryStart);
 assert.ok(implicationsSummaryStart >= 0 && implicationsSummaryEnd > implicationsSummaryStart);
 const implicationsSummaryContext = vm.createContext({
+    StudentWorkTrackerModel,
+    workState: { activitiesById: new Map() },
     normalizeTrackerStandardValue: (value) => String(value || "").trim(),
     stripTaskTopicLevel: (value) => String(value || "").replace(/^(Achieved|Merit|Excellence):\s*/i, "").trim(),
     getTaskTopicGroup: (value) => String(value || "").split(":")[0].trim().toLowerCase(),
@@ -431,7 +435,7 @@ assert.match(activityDetail, /web-integrity-slide-status[\s\S]*?Integrity & Vali
     "The Code Validation page reports the detected HTML/CSS result status");
 assert.match(activityDetail, /async function resolveDigiMedWebIntegritySlideUrl[\s\S]*?sync-drive-templates[\s\S]*?testing-functions-markup-validation/,
     "Web Integrity slide lookup falls back to a Drive scan for the personal Markup Validation copy");
-assert.match(teacherStudentWork, /\["web-integrity", "image-integrity", "video-integrity"\]/,
+assert.match(trackerModelSource, /\["web-integrity", "image-integrity", "video-integrity"\]/,
     "Teacher summaries recognize the Web Integrity completion marker");
 
 const conventionCountStart = taskList.indexOf("function getDigiMedConventionsAcknowledgementCount(");
@@ -634,8 +638,8 @@ assert.equal(uxCompletionState["91903"][0].done, true, "Three UX principles tick
 uxCompletionState["digimed-local-state:ux-principles"].pop();
 assert.equal(uxTaskContext.autoTickUXPrinciplesRequirement(uxCompletionState, "activity-1", "student@example.test"), true);
 assert.equal(uxCompletionState["91903"][0].done, false, "Dropping below three UX principles clears the criterion tick");
-const teacherUxStart = teacherStudentWork.indexOf("function hasDigitalMediaCriterionEvidence(");
-const teacherUxEnd = teacherStudentWork.indexOf("\nfunction getDigiMedToolsTechniquesEvidenceCount", teacherUxStart);
+const teacherUxStart = trackerModelSource.indexOf("function hasDigitalMediaCriterionEvidence(");
+const teacherUxEnd = trackerModelSource.indexOf("\nfunction getDigiMedToolsTechniquesEvidenceCount", teacherUxStart);
 assert.ok(teacherUxStart >= 0 && teacherUxEnd > teacherUxStart, "Teacher Digital Media evidence checker is present");
 const teacherUxContext = vm.createContext({
     stripTaskTopicLevel: (text) => String(text || "").replace(/^(Achieved|Merit|Excellence):\s*/i, "").trim(),
@@ -647,7 +651,7 @@ const teacherUxContext = vm.createContext({
         })
     )
 });
-vm.runInContext(teacherStudentWork.slice(teacherUxStart, teacherUxEnd), teacherUxContext);
+vm.runInContext(trackerModelSource.slice(teacherUxStart, teacherUxEnd), teacherUxContext);
 assert.equal(teacherUxContext.hasDigitalMediaCriterionEvidence("Applying appropriate data integrity and testing procedures", [{ steps: [
     { text: "DIGIMED_STATE|web-integrity|html-css-results|true" }
 ] }]), true, "Teacher summary accepts completed HTML and CSS validation results");
@@ -1526,16 +1530,16 @@ assert.equal(seniorDestination.folderId, "senior-process-id");
 assert.equal(seniorDestination.folderName, "Process Assessment");
 
 {
-    const helperStart = teacherStudentWork.indexOf("function getProcessFolderUrlFromTemplateCopies(");
-    const helperEnd = teacherStudentWork.indexOf("\nfunction getDigitalOutcomeTemplateId", helperStart);
+    const helperStart = trackerModelSource.indexOf("function getProcessFolderUrlFromTemplateCopies(");
+    const helperEnd = trackerModelSource.indexOf("\nfunction getDigitalOutcomeTemplateId", helperStart);
     assert.ok(helperStart >= 0 && helperEnd > helperStart, "Teacher process-folder helper is present");
     const helperContext = vm.createContext({ toSafeExternalUrl: (value) => /^https:\/\//.test(String(value || "")) ? String(value) : "" });
-    vm.runInContext(teacherStudentWork.slice(helperStart, helperEnd), helperContext);
+    vm.runInContext(trackerModelSource.slice(helperStart, helperEnd), helperContext);
     assert.equal(helperContext.getProcessFolderUrlFromTemplateCopies([
         { copiedAt: "2026-09-01T00:00:00Z", processAssessmentFolderUrl: "https://drive.google.com/drive/folders/old-process" },
         { copiedAt: "2026-10-20T00:00:00Z", processAssessmentFolderUrl: "https://drive.google.com/drive/folders/mdtech-project" }
     ]), "https://drive.google.com/drive/folders/mdtech-project", "Teacher link follows the folder of the latest copied slide");
-    assert.match(teacherStudentWork,
+    assert.match(trackerModelSource,
         /const processFolderUrl = getProcessFolderUrlFromTemplateCopies\([^)]*\)\s*\|\| toSafeExternalUrl\(student\?\.process_assessment_folder_url/,
         "Where slides were actually copied wins over the stored Process Assessment setup (MiddleDTECH uses MDTECH Project)");
 }

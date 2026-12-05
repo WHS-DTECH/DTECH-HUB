@@ -8,6 +8,16 @@ const POLICIES = new Set([...Object.keys(PASSAGES), DRAWING_POLICY, BLUEPRINT_PO
 // Policies that only a teacher can pass; students Submit instead of running an automatic check.
 const TEACHER_ONLY = new Set([DRAWING_POLICY, BLUEPRINT_POLICY]);
 
+function currentDocumentCheck(row, { documentKey, policy, startedAt, submittedAt }) {
+    if (!row || !documentKey || row.document_key !== documentKey || row.policy !== policy ||
+        !row.checked_at || Number.isNaN(new Date(row.checked_at).getTime())) return false;
+    if (startedAt && new Date(row.checked_at) < new Date(startedAt)) return false;
+    if (policy !== BLUEPRINT_POLICY) return true;
+    return Boolean(submittedAt && !Number.isNaN(new Date(submittedAt).getTime()) &&
+        (!startedAt || new Date(submittedAt) >= new Date(startedAt)) &&
+        new Date(row.checked_at) >= new Date(submittedAt));
+}
+
 function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
     syncCompletion, getRequestUserEmail, normalizeEmail, schoolDomain, verifyDriveTokenForStudent,
     driveApiRequest, requireAdminAccess, canReview, autoEmailKitCertificate, notifySubmission = async () => false,
@@ -149,11 +159,8 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
             AND checked_at >= COALESCE((SELECT started_at FROM practical_skills_progress
                 WHERE student_email = $1 AND kit_id = $2), '-infinity'::timestamptz)`, [student, kit, index, documentKey, policy]);
         const row = result.rows[0];
-        if (row && policy === BLUEPRINT_POLICY) {
-            const submitted = await getSubmission(student, kit, index, documentKey);
-            if (!submitted || new Date(row.checked_at) < new Date(submitted.submittedAt)) return null;
-        }
-        if (!row) return null;
+        const submitted = row && policy === BLUEPRINT_POLICY ? await getSubmission(student, kit, index, documentKey) : null;
+        if (!currentDocumentCheck(row, { documentKey, policy, submittedAt: submitted?.submittedAt })) return null;
         const verification = { documentKey: row.document_key, policy: row.policy, passed: row.passed,
             method: row.method, feedback: row.feedback, reviewedBy: row.reviewed_by, checkedAt: row.checked_at };
         if (policy === BLUEPRINT_POLICY) {
@@ -550,4 +557,4 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
     return { get, register, loadContent, withoutUnreviewedBlueprintTicks };
 }
 
-module.exports = { createDocumentVerification };
+module.exports = { createDocumentVerification, currentDocumentCheck };

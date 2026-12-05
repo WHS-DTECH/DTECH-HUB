@@ -18,6 +18,8 @@ services:
         sync: false
       - key: HUB_GOOGLE_CLIENT_ID
         sync: false
+      - key: TECHNOLOGY_EVIDENCE_BRIDGE_KEY
+        sync: false
       - key: AUTH_MODE
         sync: false
       - key: GOOGLE_ID_TOKEN_AUDIENCES

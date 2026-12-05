@@ -2451,7 +2451,7 @@ async function resolveActivityIdForInsert(idColumn, idMetadata, requestId, fallb
   };
 }
 
-async function getMergedRolePermissions() {
+async function getMergedRolePermissions({ strictRead = false } = {}) {
   if (!hasDatabase) {
     return mergeRolePermissionRows(memoryRolePermissions);
   }
@@ -2466,18 +2466,19 @@ async function getMergedRolePermissions() {
 
     return mergeRolePermissionRows(result.rows);
   } catch (_error) {
+    if (strictRead) throw _error;
     return mergeRolePermissionRows(memoryRolePermissions);
   }
 }
 
-async function getUserRoleByEmail(email) {
+async function getUserRoleByEmail(email, { strictRead = false } = {}) {
   const normalizedEmail = normalizeEmail(email);
   if (!normalizedEmail) {
     return null;
   }
 
   const exactMemory = memoryUserRoles.get(normalizedEmail);
-  if (exactMemory) {
+  if (exactMemory && !strictRead) {
     return exactMemory;
   }
 
@@ -2485,7 +2486,7 @@ async function getUserRoleByEmail(email) {
 
   for (const row of memoryUserRoles.values()) {
     const rowEmail = normalizeEmail(row?.user_email || row?.email || "");
-    if (rowEmail && canonicalizeEmail(rowEmail) === canonicalEmail) {
+    if (!strictRead && rowEmail && canonicalizeEmail(rowEmail) === canonicalEmail) {
       return row;
     }
   }
@@ -2529,6 +2530,7 @@ async function getUserRoleByEmail(email) {
     }
     return row;
   } catch (_error) {
+    if (strictRead) throw _error;
     return null;
   }
 }
@@ -4266,6 +4268,16 @@ function parseCourseOutlineFromPdfText(text, sourceName = "") {
   };
 }
 
+require("./technology-evidence").registerTechnologyEvidence(app, {
+  pool, schoolDomain: SCHOOL_EMAIL_DOMAIN,
+  authorize: async (email, kind) => hasDatabase &&
+    await canManagePracticalSchedule(email, { strictRead: true }) &&
+    (kind === "tracker" || await hasHubAdminRole(email, { strictRead: true })),
+  read: require("./technology-evidence").createEvidenceReader({
+    pool, origin: process.env.HUB_PUBLIC_URL,
+    getDefaultContent: getDefaultPracticalSkillsKitContent, filterActivities: filterDtechActivities
+  })
+});
 app.use(express.json({ limit: "8mb" }));
 require("./hub-access").registerHubAccess(app, { pool, authenticateRequest });
 
@@ -6733,7 +6745,7 @@ async function recordTemplateCopyInDb(projectId, studentEmail, entry) {
   );
 }
 
-async function canManagePracticalSchedule(email) {
+async function canManagePracticalSchedule(email, { strictRead = false } = {}) {
   const normalizedEmail = normalizeEmail(email);
   if (!normalizedEmail) return false;
 
@@ -6746,11 +6758,12 @@ async function canManagePracticalSchedule(email) {
       });
     });
   } catch (_error) {
+    if (strictRead) throw _error;
   }
 
-  const userRole = await getUserRoleByEmail(normalizedEmail);
+  const userRole = await getUserRoleByEmail(normalizedEmail, { strictRead });
   const assignedRole = canonicalizeRoleName(userRole?.additional_role || userRole?.role_name || "");
-  const allPermissions = await getMergedRolePermissions();
+  const allPermissions = await getMergedRolePermissions({ strictRead });
   const rolePermission = allPermissions.find(
     (row) => canonicalizeRoleName(row?.role_name) === assignedRole
   ) || null;
@@ -11951,6 +11964,17 @@ async function requireTrelloBoardReadAccess(req, res, next) {
   next();
 }
 
+async function hasHubAdminRole(email, options) {
+  if (isDeveloperAdminEmail(email)) return true;
+  const userRole = await getUserRoleByEmail(email, options);
+  const assignedRole = String(userRole?.additional_role || userRole?.role_name || "").trim();
+  const permissions = await getMergedRolePermissions(options);
+  const matchedRole = permissions.find(
+    (row) => String(row?.role_name || "").trim().toLowerCase() === assignedRole.toLowerCase()
+  );
+  return Boolean(matchedRole?.admin || /\badmin\b/i.test(assignedRole));
+}
+
 async function requireAdminAccess(req, res, next) {
   const email = getRequestUserEmail(req);
   if (!email) {
@@ -11976,19 +12000,10 @@ async function requireAdminAccess(req, res, next) {
   }
 
   try {
-    if (typeof getUserRoleByEmail === "function" && typeof getMergedRolePermissions === "function") {
-      const userRole = await getUserRoleByEmail(email);
-      const assignedRole = String(userRole?.additional_role || userRole?.role_name || "").trim();
-      const mergedPermissions = await getMergedRolePermissions();
-      const matchedRole = mergedPermissions.find(
-        (row) => String(row?.role_name || "").trim().toLowerCase() === assignedRole.toLowerCase()
-      );
-
-      if (Boolean(matchedRole?.admin) || /\badmin\b/i.test(assignedRole)) {
-        req.user_email = email;
-        next();
-        return;
-      }
+    if (await hasHubAdminRole(email)) {
+      req.user_email = email;
+      next();
+      return;
     }
   } catch (_error) {
   }

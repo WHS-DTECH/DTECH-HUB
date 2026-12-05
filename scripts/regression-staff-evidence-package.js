@@ -164,7 +164,7 @@ test("project-only evidence is discoverable for packaging without adding project
     ["#student-summary-grid", element()], ["#project-evidence-packages", element()], ["#student-search-results", element()]
   ]);
   const sandbox = vm.createContext({
-    URLSearchParams, URL, console,
+    URLSearchParams, URL, console, StudentWorkTrackerModel: require("../student-work-tracker-model"),
     window: { location: { search: "", pathname: "/teacher-student-work.html", origin: "http://localhost" } },
     document: { querySelector: (selector) => elements.get(selector) || null, body: { classList: { add() {} } } }
   });
