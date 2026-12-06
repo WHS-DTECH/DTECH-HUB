@@ -8,6 +8,59 @@ const vm = require("node:vm");
 const { registerTeacherResults, ensureTeacherKitChocolateSchema, getTeacherKitCourse } = require("../practical-skills/teacher-results-store");
 const { getHuntProfile } = require("../learning-sites-assessment");
 
+test("SketchUp Teacher Review lists saved models without requiring submission or changing progress", async t => {
+    const { createDocumentVerification } = require("../practical-skills/document-verification");
+    const content = {
+        identity: { name: "SketchUp Kit" },
+        worksheets: [{ activity: "Build the Cabin" }, { activity: "Design Your Dream Home" },
+            { activity: "Design a Playground" }, { activity: "Hidden", hidden: true }, { activity: "Merged", mergedInto: 0 }],
+        activities: [
+            { blocks: [{ id: "guide", kind: "link", url: "https://example.org/starter" },
+                { id: "cabin", kind: "studentlink", title: "Share your cabin from Google Drive" }] },
+            { blocks: [{ id: "home", kind: "studentlink", title: "Share your dream home from Google Drive", responseKey: "dream-model" }] },
+            { blocks: [{ id: "playground", kind: "studentlink", title: "Share your playground from Google Drive" }] },
+            { blocks: [{ id: "hidden", kind: "studentlink" }] },
+            { blocks: [{ id: "merged", kind: "studentlink" }] }
+        ]
+    };
+    const responses = { "0-blocks": { cabin: "https://drive.google.com/file/d/cabin-model/view" },
+        "dream-model": "https://drive.google.com/file/d/dream-model/view", "2-blocks": { playground: "javascript:alert(1)" } };
+    const queries = [];
+    const pool = { query: async sql => {
+        queries.push(sql);
+        if (/^\s*(CREATE|ALTER)/.test(sql)) return { rows: [] };
+        if (sql.includes("FROM practical_skills_kit_content")) return { rows: [{ content }] };
+        if (sql.includes("to_regclass")) return { rows: [{}] };
+        if (sql.includes("SELECT student_email, started_at, responses")) return { rows: [
+            { student_email: "Student@school.nz", started_at: null, responses },
+            { student_email: "empty@school.nz", started_at: null, responses: {} }
+        ] };
+        return { rows: [] };
+    } };
+    const app = express();
+    createDocumentVerification({ pool, normalizeEmail: value => String(value || "").toLowerCase(),
+        sharedLinkKeys: async () => new Set(["google-file:cabin-model"]),
+        requireAdminAccess: (req, res, next) => req.headers["x-teacher"] === "yes" ? next() : res.sendStatus(403)
+    }).register(app);
+    const server = await new Promise(resolve => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+    t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
+    const url = `http://127.0.0.1:${server.address().port}/api/admin/kit-submissions?kits=kit-sketchup-kit`;
+    assert.equal((await fetch(url)).status, 403);
+    const response = await fetch(url, { headers: { "x-teacher": "yes" } });
+    assert.equal(response.status, 200);
+    const kit = (await response.json()).kits[0];
+    assert.deepEqual(kit.activities.map(a => [a.title, a.submissionType]),
+        [["Build the Cabin", "links"], ["Design Your Dream Home", "links"], ["Design a Playground", "links"]]);
+    assert.deepEqual(kit.students["student@school.nz"][0].links,
+        [{ title: "Share your cabin from Google Drive", url: responses["0-blocks"].cabin, shared: true }]);
+    assert.deepEqual(kit.students["student@school.nz"][1].links,
+        [{ title: "Share your dream home from Google Drive", url: responses["dream-model"], shared: false }]);
+    assert.deepEqual(kit.students["student@school.nz"][2].links, [], "Unsafe links are not exposed");
+    assert.ok(Object.values(kit.students["empty@school.nz"]).every(entry => entry.links.length === 0));
+    assert.ok(Object.values(kit.students["student@school.nz"]).every(entry => !("completed" in entry) && !("submittedAt" in entry)));
+    assert.ok(!queries.some(sql => /^\s*(UPDATE|INSERT|DELETE)/.test(sql)), "Review never changes student progress or submissions");
+});
+
 test("teacher result correction sends the chosen location and reloads only after confirmation", async () => {
     const source = fs.readFileSync(path.join(__dirname, "..", "practical-skills", "teacher-results.js"), "utf8");
     const helper = source.slice(source.indexOf("    function addTypingMoveControl("), source.indexOf("    async function loadTypingReviews("));

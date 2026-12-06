@@ -391,7 +391,8 @@ function createDocumentVerification({ pool, getDefaultPracticalSkillsKitContent,
                     const linkBlocks = (activity) => (activity?.blocks || []).filter((block) => block.kind === "studentlink");
                     const walkthrough = (index) => kit === "kit-minecraft-builder-kit" &&
                         /^famous building challenge$/i.test(String(content.worksheets?.[index]?.activity || "").trim());
-                    const linksOnly = (activity, index) => (filesFolders || walkthrough(index)) && !TEACHER_ONLY.has(activity?.documentCheck) && linkBlocks(activity).length > 0;
+                    const linksOnly = (activity, index) => (filesFolders || kit === "kit-sketchup-kit" || walkthrough(index)) &&
+                        !TEACHER_ONLY.has(activity?.documentCheck) && linkBlocks(activity).length > 0;
                     const activities = (content.worksheets || []).map((worksheet, index) => ({ worksheet, index, activity: content.activities?.[index] }))
                         .filter(({ worksheet, activity, index }) => worksheet && !worksheet.hidden && worksheet.mergedInto === undefined &&
                             (TEACHER_ONLY.has(activity?.documentCheck) || linksOnly(activity, index)));
