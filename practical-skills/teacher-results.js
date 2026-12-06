@@ -406,6 +406,59 @@
             if (revision === classRevision && classData) renderTypingResults(filteredStudents());
         }
     }
+    function addTypingMoveControl(cell, student, review, attempt) {
+        const details = node("details", undefined, cell);
+        node("summary", "Move result to the correct session", details);
+        const moveForm = node("form", undefined, details);
+        const weekLabel = node("label", "Week ", moveForm);
+        const weekSelect = node("select", undefined, weekLabel);
+        for (const week of review.weeklyProgress.weeks) {
+            const option = node("option", `${window.TypingWeekLabels.label(week.weekStart, week.week)} (${week.weekStart})`, weekSelect);
+            option.value = week.weekStart;
+        }
+        weekSelect.value = attempt.weekStart;
+        const periodLabel = node("label", "Session ", moveForm);
+        const periodSelect = node("select", undefined, periodLabel);
+        for (const period of [1, 2]) node("option", `Session ${period}`, periodSelect).value = String(period);
+        periodSelect.value = String(attempt.period);
+        node("p", "Moves only this saved result. Its score, evidence and saved time are kept. Book signatures are not moved.", moveForm, "submission-note");
+        const button = node("button", "Move result", moveForm, "worksheet-btn worksheet-btn-secondary");
+        button.type = "submit";
+        const moveStatus = node("p", "", details);
+        moveStatus.setAttribute("role", "status");
+        moveForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (button.disabled) return;
+            button.disabled = true;
+            weekSelect.disabled = true;
+            periodSelect.disabled = true;
+            const revision = classRevision;
+            moveStatus.textContent = "Moving saved result...";
+            try {
+                const response = await fetch("/api/admin/typing-kit-attempt-location", {
+                    method: "PUT", headers: { ...adminHeaders(), "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: student.email, attemptId: attempt.id,
+                        previousWeekStart: attempt.weekStart, previousPeriod: attempt.period,
+                        weekStart: weekSelect.value, period: Number(periodSelect.value) })
+                });
+                const data = await response.json();
+                if (!response.ok || data.attempt?.id !== attempt.id) throw new Error(data.error || "The server did not confirm the move. Refresh the list.");
+                if (revision !== classRevision) return;
+                signatureStatus.classList.remove("is-error");
+                signatureStatus.textContent = `Moved result for ${student.name} to week starting ${data.attempt.weekStart}, Session ${data.attempt.period}. Book signatures were not changed.`;
+                typingReviews.delete(student.email.toLowerCase());
+                await loadTypingReviews([student]);
+            } catch (error) {
+                if (revision !== classRevision) return;
+                moveStatus.classList.add("is-error");
+                moveStatus.textContent = error.message || "Could not move the saved result. Refresh before trying again.";
+            } finally {
+                button.disabled = false;
+                weekSelect.disabled = false;
+                periodSelect.disabled = false;
+            }
+        });
+    }
     async function loadTypingReviews(students) {
         const revision = classRevision;
         typingLoadingRevision = revision;
@@ -551,7 +604,10 @@
                     for (const period of [1, 2]) {
                         const attempts = review.attempts.filter(attempt => attempt.weekStart === week.weekStart && attempt.period === period);
                         node("div", `Session ${period}: ${attempts.length ? "" : "No result yet"}`, cell);
-                        for (const attempt of attempts) node("div", `Saved result: ${attempt.netWpm} WPM - ${attempt.accuracy}% (${date(attempt.submittedAt)})`, cell, "typing-saved-result");
+                        for (const attempt of attempts) {
+                            node("div", `Saved result: ${attempt.netWpm} WPM - ${attempt.accuracy}% (${date(attempt.submittedAt)})`, cell, "typing-saved-result");
+                            addTypingMoveControl(cell, student, review, attempt);
+                        }
                         const signedCell = node("td", undefined, row);
                         const label = node("label", undefined, signedCell);
                         const checkbox = node("input", undefined, label);

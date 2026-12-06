@@ -9,7 +9,10 @@
 }
 .typing-week { border-color: #2f8f61; box-shadow: 0 4px 0 #eae0ce; }
 .typing-week h3, .typing-daily h2, .typing-settings h2 { margin-top: 0; }
-.typing-week.is-current { outline: 3px solid #ffd166; outline-offset: 3px; }
+.typing-week.is-current { outline: 4px solid #d49200; outline-offset: 3px; background: #fff8df; border-color: #246b51; }
+.typing-week.is-locked { border-color: #c7c7c7; box-shadow: none; background: #f5f5f5; }
+.typing-week.is-current .typing-week-state { color: #174f3a; font-size: 1.15rem; }
+.typing-kit-page .typing-week button:disabled { cursor: not-allowed; background: #e4e4e4; color: #555; opacity: 1; }
 .typing-week-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
 .typing-week-heading p { margin-top: 0; }
 .typing-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

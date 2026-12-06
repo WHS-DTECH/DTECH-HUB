@@ -6,7 +6,7 @@ const express = require("express");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const { DEFAULT_START_DATE, WEEK_COUNT, PERIOD_COUNT, withTypingKitCard, isMonday, addDays, parseTypingResult, certificateUnlockDate, typingCertificateEligible, registerTypingKit } = require("../practical-skills/typing-kit-store");
+const { DEFAULT_START_DATE, WEEK_COUNT, PERIOD_COUNT, withTypingKitCard, isMonday, addDays, parseTypingResult, currentWeekStart, certificateUnlockDate, typingCertificateEligible, registerTypingKit } = require("../practical-skills/typing-kit-store");
 const typingWeekLabels = require("../practical-skills/typing-week-labels");
 const { registerHubAccess } = require("../hub-access");
 
@@ -23,6 +23,16 @@ function database() {
         if (/CREATE |INSERT INTO typing_kit_settings/.test(sql)) return { rows: [] };
         if (/SELECT start_date/.test(sql)) return { rows: [{ start_date: data.start }] };
         if (/UPDATE typing_kit_settings/.test(sql)) { data.start = params[0]; return { rows: [] }; }
+        if (/UPDATE typing_kit_attempts AS attempt/.test(sql)) {
+            assert.match(sql, /FROM typing_kit_settings/);
+            assert.doesNotMatch(sql, /SET.*(?:result|submitted_at)/);
+            const [email, id, previousWeekStart, previousPeriod, weekStart, period] = params;
+            const row = data.attempts.find(attempt => attempt.student_email === email && String(attempt.id) === id
+                && attempt.week_start === previousWeekStart && attempt.period === previousPeriod);
+            if (!row || weekStart < data.start || weekStart > addDays(data.start, 42)) return { rows: [] };
+            Object.assign(row, { week_start: weekStart, period });
+            return { rows: [row] };
+        }
         if (/SELECT \* FROM typing_kit_attempts/.test(sql)) {
             if (Array.isArray(params[0])) return { rows: data.attempts.filter(row => params[0].includes(row.student_email) &&
                 row.week_start >= params[1] && row.week_start <= params[2]) };
@@ -90,7 +100,7 @@ async function fixture(t, options = {}) {
         attendanceProvider: options.attendanceProvider,
         requireAdminAccess: (req, res, next) => req.auth_identity?.email === teacher ? next() : res.status(403).json({ error: "Admin access required." }),
         getClassData: async () => ({ students: [{ email: student }], kits: [{ id: "kit-typing" }] }),
-        now: options.now
+        now: options.now || (() => new Date("2026-10-26T01:00:00Z"))
     });
     const server = await new Promise((resolve) => {
         const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
@@ -349,7 +359,8 @@ test("OAuth verification requires this app's audience, a live token and a Google
 
 test("all attempts retained, identity isolated, retries idempotent, dated history survives calendar changes and module reload", async (t) => {
     const db = database();
-    const { call } = await fixture(t, { db });
+    let clock = new Date("2026-10-26T01:00:00Z");
+    const { call } = await fixture(t, { db, now: () => clock });
     const first = { weekStart: DEFAULT_START_DATE, period: 1, submissionId: randomUUID(), resultUrl };
     const saved = await call("/attempts", { method: "POST", body: first });
     assert.equal(saved.status, 201);
@@ -371,6 +382,7 @@ test("all attempts retained, identity isolated, retries idempotent, dated histor
     assert.equal((await call("", { email: "another@school.nz" })).body.attempts.length, 0);
     assert.equal((await call("/attempts", { method: "POST", body: { ...first, weekStart: "2026-12-14", submissionId: randomUUID() } })).status, 409);
     const last = { ...first, weekStart: "2026-12-07", period: 2, submissionId: randomUUID() };
+    clock = new Date("2026-12-07T01:00:00Z");
     assert.equal((await call("/attempts", { method: "POST", body: last })).status, 201);
     assert.equal((await call("/settings", { method: "PUT", email: teacher, body: { startDate: "2027-02-01" } })).status, 200);
     assert.equal((await call("/attempts", { method: "POST", body: first })).status, 200, "Retry can recover a saved attempt after schedule changes");
@@ -408,7 +420,11 @@ function frontend({ search = "", snapshot, deferred, fetchSource, failFirstPost 
         crypto: { randomUUID }, URLSearchParams, Intl, Date, AbortSignal,
         fetch: async (url, options) => {
             requests.push({ url, options });
-            if (fetchSource) return fetchSource(url, options);
+            if (fetchSource) {
+                const response = await fetchSource(url, options);
+                const json = response.json;
+                return { ...response, json: async () => ({ currentWeekStart: DEFAULT_START_DATE, ...await json() }) };
+            }
             if (deferred) return new Promise((resolve) => { deferred.resolve = resolve; });
             if (options.method === "POST" && failFirstPost) {
                 failFirstPost = false;
@@ -416,7 +432,7 @@ function frontend({ search = "", snapshot, deferred, fetchSource, failFirstPost 
             }
             const attempt = options.method === "POST" ? { id: String(requests.length), ...result,
                 weekStart: DEFAULT_START_DATE, period: 1, submittedAt: "2026-10-26T01:00:00Z" } : null;
-            return { ok: true, json: async () => attempt ? { attempt } : structuredClone(base) };
+            return { ok: true, json: async () => attempt ? { attempt } : { currentWeekStart: DEFAULT_START_DATE, ...structuredClone(base) } };
         }
     });
     const source = fs.readFileSync(path.join(__dirname, "..", "practical-skills", "typing-kit.js"), "utf8");
@@ -469,6 +485,7 @@ function loadingSnapshot() {
 test("daily log is usable before attendance returns; background refresh preserves form, launch and newly saved results", async () => {
     let release;
     const base = loadingSnapshot();
+    base.currentWeekStart = "2026-11-23";
     const ui = frontend({ search: "?week=2026-11-23&period=1", fetchSource: async (url, options) => {
         if (url.endsWith("?attendance=deferred")) return { ok: true, json: async () => structuredClone(base) };
         if (options.method === "POST") return { ok: true, json: async () => ({ attempt: {
@@ -563,12 +580,15 @@ test("log request has a bounded timeout and offers retry; only authentication er
     }
 });
 
-test("dashboard renders exactly seven dated weeks and fourteen daily record links", async () => {
+test("dashboard highlights only the current week and disables other weeks", async () => {
     const ui = frontend();
     await settle();
     const html = ui.get("typing-content").innerHTML;
-    assert.equal((html.match(/class="typing-week"/g) || []).length, 7);
-    assert.equal((html.match(/Open daily record/g) || []).length, 14);
+    assert.equal((html.match(/class="typing-week /g) || []).length, 7);
+    assert.equal((html.match(/class="typing-week is-current"/g) || []).length, 1);
+    assert.equal((html.match(/Open daily record/g) || []).length, 2);
+    assert.equal((html.match(/type="button" disabled>Week locked/g) || []).length, 12);
+    assert.match(html, /Current week - save your results here/);
     assert.match(html, /26 Oct 2026/);
     assert.match(html, /13 Dec 2026/);
     assert.deepEqual([...html.matchAll(/<h3>(Term Week \d+)<\/h3>/g)].map(match => match[1]),
@@ -578,9 +598,79 @@ test("dashboard renders exactly seven dated weeks and fourteen daily record link
     assert.match(html, /<h4>Session 2<\/h4>/);
     assert.match(html, /aria-label="Open Term Week 3 Session 1 daily record"/);
     assert.equal(ui.get("typing-identity-verification").hidden, true);
-    assert.match(html, /week=2026-12-07&amp;period=2|week=2026-12-07&period=2/);
+    assert.doesNotMatch(html, /href="[^"]*week=2026-12-07/);
     assert.doesNotMatch(html, /typing-settings-form|Certificate issued|certificate unlocks|Mark Complete/);
     assert.equal(ui.requests[0].options.headers.Authorization, "Bearer test-token");
+});
+
+test("current-week saving uses the NZ Monday boundary and rejects stale daily URLs", async t => {
+    let clock = new Date("2026-12-06T10:59:59Z");
+    const f = await fixture(t, { now: () => clock });
+    const save = (weekStart, submissionId = randomUUID()) => f.call("/attempts", {
+        method: "POST", body: { weekStart, period: 2, submissionId, resultUrl }
+    });
+    assert.equal(currentWeekStart(clock), "2026-11-30", "Sunday in NZ");
+    assert.equal((await f.call("?attendance=deferred")).body.currentWeekStart, "2026-11-30");
+    const id = randomUUID();
+    assert.equal((await save("2026-11-30", id)).status, 201);
+    for (const week of ["2026-11-23", "2026-12-07"]) {
+        const rejected = await save(week);
+        assert.equal(rejected.status, 409);
+        assert.match(rejected.body.error, /current New Zealand week/);
+    }
+    clock = new Date("2026-12-06T11:00:00Z");
+    assert.equal(currentWeekStart(clock), "2026-12-07", "Monday in NZ while still Sunday UTC");
+    assert.equal((await save("2026-11-30")).status, 409, "A tab left open over midnight cannot write to last week");
+    assert.equal((await save("2026-11-30", id)).status, 200, "Retry recovers a result saved before midnight without duplicating it");
+    assert.equal((await save("2026-12-07")).status, 201);
+    clock = new Date("2026-12-14T01:00:00Z");
+    assert.equal((await save("2026-12-14")).status, 409, "The current week must also belong to the configured calendar");
+    clock = new Date("2026-10-19T01:00:00Z");
+    assert.equal((await save("2026-10-19")).status, 409, "No writes before the configured calendar");
+    assert.equal(f.data.attempts.length, 2);
+});
+
+test("past and future daily URLs show saved records but no entry form or test launch", async () => {
+    for (const weekStart of ["2026-11-30", "2026-12-14"]) {
+        const ui = frontend({ search: `?week=${weekStart}&period=1`, snapshot: {
+            startDate: "2026-11-02", currentWeekStart: "2026-12-07", canManage: false,
+            attempts: [{ ...result, weekStart, period: 1, submittedAt: "2026-12-04T01:09:22Z" }]
+        } });
+        await settle();
+        const html = ui.get("typing-content").innerHTML;
+        assert.match(html, /read-only/);
+        assert.match(html, /Latest saved result/);
+        assert.doesNotMatch(html, /id="typing-result-form"|id="typing-launch-easy"/);
+    }
+});
+
+test("only teachers can relocate one saved result without changing evidence or signatures", async t => {
+    const f = await fixture(t, { now: () => new Date("2026-12-07T01:00:00Z") });
+    const attempt = { id: 12, student_email: student, submission_id: randomUUID(),
+        week_start: "2026-12-07", period: 1, submitted_at: "2026-12-04T01:09:22Z", result: { ...result } };
+    f.data.attempts.push(attempt, { ...attempt, id: 13, submission_id: randomUUID() });
+    f.data.signatures.push({ student_email: student, week_start: "2026-12-07", period: 1, signed: true });
+    const before = structuredClone(f.data);
+    const body = { email: student, attemptId: "12", previousWeekStart: "2026-12-07", previousPeriod: 1,
+        weekStart: "2026-11-30", period: 2 };
+    const move = (overrides = {}, email = teacher) => f.call("/api/admin/typing-kit-attempt-location", {
+        method: "PUT", email, body: { ...body, ...overrides }
+    });
+    assert.equal((await move({}, student)).status, 403);
+    assert.equal((await move({ email: "other@school.nz" })).status, 404);
+    assert.equal((await move({ period: 3 })).status, 400);
+    assert.equal((await move({ weekStart: "2026-11-29" })).status, 400);
+    assert.equal((await move({ weekStart: "2026-12-14" })).status, 409);
+    const moved = await move();
+    assert.equal(moved.status, 200);
+    assert.equal(moved.body.attempt.weekStart, "2026-11-30");
+    assert.equal(moved.body.attempt.period, 2);
+    assert.deepEqual(attempt.result, before.attempts[0].result);
+    assert.equal(attempt.submitted_at, before.attempts[0].submitted_at);
+    assert.equal(attempt.submission_id, before.attempts[0].submission_id);
+    assert.deepEqual(f.data.attempts[1], before.attempts[1]);
+    assert.deepEqual(f.data.signatures, before.signatures);
+    assert.equal((await move()).status, 409, "Stale correction cannot overwrite a newer location");
 });
 
 test("saved result shows a fourth date circle using the saved timestamp in New Zealand time", async () => {
@@ -788,9 +878,16 @@ test("Week 5 rules issue only for completed or excused weeks and preserve the Fr
     };
     const certificates = certificateMock();
     const f = await fixture(t, { attendanceProvider, certificates: certificates.api, now: () => clock });
-    const save = (week) => f.call("/attempts", { method: "POST", body: {
-        weekStart: addDays(DEFAULT_START_DATE, (week - 1) * 7), period: 2, submissionId: randomUUID(), resultUrl
-    } });
+    const save = async (week) => {
+        const weekStart = addDays(DEFAULT_START_DATE, (week - 1) * 7);
+        const previousClock = clock;
+        clock = new Date(`${weekStart}T01:00:00Z`);
+        const saved = await f.call("/attempts", { method: "POST", body: {
+            weekStart, period: 2, submissionId: randomUUID(), resultUrl
+        } });
+        clock = previousClock;
+        assert.equal(saved.status, 201);
+    };
     await save(1);
     assert.equal((await f.call()).body.certificate, null, "An early result cannot satisfy Weeks 5-7");
     await save(5);

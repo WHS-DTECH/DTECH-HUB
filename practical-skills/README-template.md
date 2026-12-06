@@ -61,6 +61,14 @@ not a per-class schedule. Previous results remain attached to their original
 calendar week and session; those outside the new calendar are accessible through
 **Earlier / other dated records**. Sessions are chosen by the student; their actual
 lesson day is not preset. Changing the calendar never renumbers stored results.
+Only the current Monday-to-Sunday week in New Zealand accepts new results.
+The student dashboard highlights that week and disables the other weeks'
+entry buttons. Saved records remain viewable read-only. The server also
+rejects new attempts for other weeks, including daily pages left open over
+the NZ Monday rollover; retrying an already-saved submission remains safe.
+Teacher Review has **Move result to the correct session** on each saved
+attempt. It moves that attempt to a chosen calendar week/session without
+changing the score, evidence, saved time or exercise-book signatures.
 
 Storage requires PostgreSQL (`DATABASE_URL`). The module creates
 `typing_kit_settings` and `typing_kit_attempts` on first use. Without database

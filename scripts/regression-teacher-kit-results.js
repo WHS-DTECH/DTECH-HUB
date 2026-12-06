@@ -8,6 +8,49 @@ const vm = require("node:vm");
 const { registerTeacherResults, ensureTeacherKitChocolateSchema, getTeacherKitCourse } = require("../practical-skills/teacher-results-store");
 const { getHuntProfile } = require("../learning-sites-assessment");
 
+test("teacher result correction sends the chosen location and reloads only after confirmation", async () => {
+    const source = fs.readFileSync(path.join(__dirname, "..", "practical-skills", "teacher-results.js"), "utf8");
+    const helper = source.slice(source.indexOf("    function addTypingMoveControl("), source.indexOf("    async function loadTypingReviews("));
+    function node(tag, text, parent) {
+        const element = { tag, textContent: text, children: [], events: {}, value: "", disabled: false,
+            classList: { add() {}, remove() {} }, setAttribute() {},
+            addEventListener(event, callback) { this.events[event] = callback; } };
+        if (parent) parent.children.push(element);
+        return element;
+    }
+    for (const ok of [true, false]) {
+        const student = { email: "student@school.nz", name: "Synthetic Student" };
+        const attempt = { id: "12", weekStart: "2026-12-07", period: 1 };
+        const review = { weeklyProgress: { weeks: [{ week: 6, weekStart: "2026-11-30" }, { week: 7, weekStart: "2026-12-07" }] } };
+        const cell = node("td"), requests = [], reloads = [];
+        const reviews = new Map([[student.email, review]]);
+        const context = vm.createContext({ node, classRevision: 1, typingReviews: reviews,
+            window: { TypingWeekLabels: require("../practical-skills/typing-week-labels") },
+            adminHeaders: () => ({ Authorization: "test" }), signatureStatus: node("p"),
+            loadTypingReviews: async students => reloads.push(students),
+            fetch: async (url, options) => {
+                requests.push({ url, ...options });
+                return { ok, json: async () => ok ? { attempt: { ...attempt, weekStart: "2026-11-30", period: 2 } } : { error: "Result changed. Refresh." } };
+            }
+        });
+        vm.runInContext(helper, context);
+        context.addTypingMoveControl(cell, student, review, attempt);
+        const details = cell.children[0], form = details.children[1];
+        form.children[0].children[0].value = "2026-11-30";
+        form.children[1].children[0].value = "2";
+        await form.events.submit({ preventDefault() {} });
+        assert.equal(requests[0].url, "/api/admin/typing-kit-attempt-location");
+        assert.deepEqual(JSON.parse(requests[0].body), { email: student.email, attemptId: "12",
+            previousWeekStart: "2026-12-07", previousPeriod: 1, weekStart: "2026-11-30", period: 2 });
+        assert.equal(reloads.length, ok ? 1 : 0);
+        assert.equal(reviews.has(student.email), !ok);
+        assert.equal(form.children[3].disabled, false);
+        if (!ok) assert.match(details.children[2].textContent, /Result changed/);
+        else assert.match(context.signatureStatus.textContent, /Session 2/);
+        assert.deepEqual(attempt, { id: "12", weekStart: "2026-12-07", period: 1 }, "Never optimistically mutate the saved result");
+    }
+});
+
 test("document reviews renew expired verification and retry 401 only once", async () => {
     const source = fs.readFileSync(path.join(__dirname, "..", "practical-skills", "teacher-results.js"), "utf8");
     const headers = source.slice(source.indexOf("    function adminHeaders("), source.indexOf("    function courseKey("));

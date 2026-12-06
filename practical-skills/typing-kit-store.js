@@ -50,6 +50,12 @@ function nzDate(now = new Date()) {
     return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+function currentWeekStart(now = new Date()) {
+    const today = nzDate(now);
+    const day = new Date(`${today}T00:00:00Z`).getUTCDay();
+    return addDays(today, -((day + 6) % 7));
+}
+
 function typingCertificateEligible(startDate, attempts, now = new Date()) {
     const lastWeek = addDays(startDate, (WEEK_COUNT - 1) * 7);
     return nzDate(now) >= certificateUnlockDate(startDate)
@@ -247,6 +253,34 @@ function registerTypingKit(app, { pool, hasDatabase, normalizeEmail, schoolDomai
                 res.status(503).json({ error: "Could not confirm the book signature was saved. Refresh before trying again." });
             }
         });
+        app.put("/api/admin/typing-kit-attempt-location", requireAdminAccess, async (req, res) => {
+            res.set("Cache-Control", "private, no-store");
+            const email = normalizeEmail(String(req.body?.email || "").trim());
+            const { attemptId, previousWeekStart, previousPeriod, weekStart, period } = req.body || {};
+            if (!/^[^\s@]+@[^\s@]+$/.test(email) || !email.endsWith(`@${schoolDomain}`)
+                || typeof attemptId !== "string" || !/^[1-9]\d*$/.test(attemptId)
+                || !isMonday(previousWeekStart) || ![1, 2].includes(previousPeriod)
+                || !isMonday(weekStart) || ![1, 2].includes(period)) {
+                return res.status(400).json({ error: "Choose a saved result, valid week and Session 1 or 2." });
+            }
+            try {
+                const directory = await getClassData();
+                if (!directory.students.some(student => student.email.toLowerCase() === email)) {
+                    return res.status(404).json({ error: "Choose a current student from the class list." });
+                }
+                await ensureSchema();
+                const saved = await pool.query(`UPDATE typing_kit_attempts AS attempt
+                    SET week_start = $5, period = $6
+                    FROM typing_kit_settings AS settings
+                    WHERE settings.id = 'default' AND attempt.student_email = $1 AND attempt.id = $2
+                    AND attempt.week_start = $3 AND attempt.period = $4
+                    AND settings.start_date <= $5 AND $5 <= to_char(settings.start_date::date + 42, 'YYYY-MM-DD')
+                    RETURNING attempt.*`,
+                [email, attemptId, previousWeekStart, previousPeriod, weekStart, period]);
+                if (!saved.rows.length) return res.status(409).json({ error: "The result or calendar changed. Refresh the list before moving it." });
+                res.json({ attempt: shape(saved.rows[0]) });
+            } catch (error) { failure(res, error); }
+        });
     }
     async function requiredCertificate(req, res, email) {
         await ensureSchema();
@@ -286,7 +320,7 @@ function registerTypingKit(app, { pool, hasDatabase, normalizeEmail, schoolDomai
                     console.error("[typing-kit] Certificate check failed; the log is still available:", error);
                 }
             }
-            res.json({ startDate, weekCount: WEEK_COUNT, periodsPerWeek: PERIOD_COUNT, canManage,
+            res.json({ startDate, currentWeekStart: currentWeekStart(now()), weekCount: WEEK_COUNT, periodsPerWeek: PERIOD_COUNT, canManage,
                 readOnly, attempts: attempts.map(shape),
                 weeklyProgress,
                 certificateUnlockDate: certificateUnlockDate(startDate), certificate, certificateEmailed });
@@ -364,6 +398,9 @@ function registerTypingKit(app, { pool, hasDatabase, normalizeEmail, schoolDomai
                 }
                 return res.json({ attempt: shape(existing) });
             }
+            if (weekStart !== currentWeekStart(now())) {
+                return res.status(409).json({ error: "Results can only be saved in the current New Zealand week. Return to your Typing Kit Dashboard and open the highlighted current week." });
+            }
             const saved = await pool.query(`INSERT INTO typing_kit_attempts (student_email, submission_id, week_start, period, result)
                 SELECT $1::text, $2::uuid, $3::text, $4::smallint, $5::jsonb FROM typing_kit_settings
                 WHERE id = 'default' AND $3::date >= start_date::date AND $3::date <= start_date::date + 42
@@ -381,5 +418,5 @@ function registerTypingKit(app, { pool, hasDatabase, normalizeEmail, schoolDomai
     });
 }
 
-module.exports = { DEFAULT_START_DATE, WEEK_COUNT, PERIOD_COUNT, TYPING_KIT_CARD, withTypingKitCard, isMonday, addDays, parseTypingResult,
+module.exports = { DEFAULT_START_DATE, WEEK_COUNT, PERIOD_COUNT, TYPING_KIT_CARD, withTypingKitCard, isMonday, addDays, parseTypingResult, currentWeekStart,
     certificateUnlockDate, typingCertificateEligible, registerTypingKit };

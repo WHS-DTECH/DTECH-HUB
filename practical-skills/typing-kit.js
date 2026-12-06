@@ -87,7 +87,7 @@
         if (!progress?.active) return "";
         const week = progress.weeks.find(week => week.weekStart === weekStart);
         if (!week) return "";
-        if (progress.sourceStatus === "loading") return '<p class="typing-attendance-note" role="status">Checking attendance... You can open your daily record and save results now.</p>';
+        if (progress.sourceStatus === "loading") return '<p class="typing-attendance-note" role="status">Checking attendance... Saved records remain available. Only the current week accepts new results.</p>';
         if (progress.sourceStatus === "unavailable") return `<p class="typing-attendance-warning" role="status">${escapeHtml(progress.error)}</p>`;
         const starts = weeks();
         const labels = { legacy: `${window.TypingWeekLabels.range(starts[0], 1, starts[3], 4)}: no new weekly requirement`, future: "Upcoming week",
@@ -135,7 +135,8 @@
                 <p><strong>${recorded} / 14 session records started</strong> &middot; All attempts are kept.</p>
                 <div id="typing-certificate-notice">${certificateNotice()}</div>
                 <div id="typing-weekly-rules">${weeklyRulesNotice()}</div>
-                <p>Open your week and session. Complete a one-minute test, paste the results link here, save it, then copy your saved result into your exercise book for your teacher to sign.</p>
+                <p>Open a session in the highlighted current week. Only the current New Zealand week accepts new results; other weeks are locked. Complete a one-minute test, paste the results link here, save it, then copy your saved result into your exercise book for your teacher to sign.</p>
+                ${starts.includes(state.snapshot.currentWeekStart) ? `<p class="typing-week-state"><strong>Current week: ${window.TypingWeekLabels.label(state.snapshot.currentWeekStart, starts.indexOf(state.snapshot.currentWeekStart) + 1)} &middot; ${dateLabel(state.snapshot.currentWeekStart)}</strong></p>` : '<p><strong>No current week in this log. All weeks are locked for new results.</strong></p>'}
                 <p class="typing-note">This is your electronic log, not an electronic sign-off. Scores are student-submitted. Submission dates do not verify when a test was taken.</p>
             </section>
             ${state.snapshot.canManage ? `<details class="typing-settings"><summary>Teacher calendar settings</summary>
@@ -148,8 +149,9 @@
                 </form>
             </details>` : ""}
             <section aria-labelledby="typing-weeks-heading"><h2 id="typing-weeks-heading">Your seven-week log</h2>
-                ${starts.map((start, index) => `<article class="typing-week">
+                ${starts.map((start, index) => `<article class="typing-week ${start === state.snapshot.currentWeekStart ? "is-current" : "is-locked"}">
                     <div class="typing-week-heading"><h3>${window.TypingWeekLabels.label(start, index + 1)}</h3><p>${dateLabel(start)} &ndash; ${dateLabel(addDays(start, 6))}</p></div>
+                    <p class="typing-week-state"><strong>${start === state.snapshot.currentWeekStart ? "Current week - save your results here" : "Locked - no new results"}</strong></p>
                     <div id="typing-attendance-${start}">${weekAttendance(start)}</div>
                     <div class="typing-periods">${[1, 2].map((period) => {
                         const rows = periodAttempts(start, period);
@@ -157,7 +159,9 @@
                         return `<section class="typing-period ${latest ? "has-results" : ""}" aria-label="${window.TypingWeekLabels.label(start, index + 1)}, Session ${period}">
                             <h4>Session ${period}</h4><p>${latest ? `Latest: <strong>${score(latest)}</strong>` : "No result saved yet"}</p>
                             <p>${rows.length} saved attempt${rows.length === 1 ? "" : "s"}</p>
-                            <a class="worksheet-btn worksheet-btn-primary" href="${dailyLink(start, period)}" aria-label="Open ${window.TypingWeekLabels.label(start, index + 1)} Session ${period} daily record">Open daily record</a>
+                            ${start === state.snapshot.currentWeekStart && !state.snapshot.readOnly
+                                ? `<a class="worksheet-btn worksheet-btn-primary" href="${dailyLink(start, period)}" aria-label="Open ${window.TypingWeekLabels.label(start, index + 1)} Session ${period} daily record">Open daily record</a>`
+                                : `<button class="worksheet-btn worksheet-btn-secondary" type="button" disabled>Week locked</button>${rows.length ? `<p><a href="${dailyLink(start, period)}">View saved results (read-only)</a></p>` : ""}`}
                         </section>`;
                     }).join("")}</div>
                 </article>`).join("")}
@@ -193,7 +197,7 @@
             <section class="typing-daily">
                 <h2>${title}</h2><p>Week of ${dateLabel(weekStart)} &ndash; ${dateLabel(addDays(weekStart, 6))}</p>
                 <div id="typing-attendance-${weekStart}">${weekAttendance(weekStart)}</div>
-                ${index >= 0 ? `<ol>
+                ${index >= 0 && weekStart === state.snapshot.currentWeekStart && !state.snapshot.readOnly ? `<ol>
                     <li>Launch and complete a one-minute typing test.</li>
                     <li>Copy the address of the results page and return here.</li>
                     <li>Paste the link and save your result.</li>
@@ -211,7 +215,7 @@
                     <input id="typing-result-url" class="typing-result-input" type="url" maxlength="4096" required placeholder="https://www.typingtest.com/result.php?..." aria-describedby="typing-link-help">
                     <p id="typing-link-help" class="typing-note">Use the full results address from a completed one-minute test, not the test launch link. Each submission adds an attempt; earlier results stay in your log.</p>
                     <div class="typing-submit-actions"><button class="worksheet-btn worksheet-btn-primary" type="submit">Save result</button></div>
-                </form>` : "<p>This record is outside the current calendar. Its saved attempts are kept here for reference.</p>"}
+                </form>` : '<p>This session is read-only. New results can only be saved in the current New Zealand week. <a href="./typing-kit.html">Return to the dashboard and open the highlighted current week.</a> Saved attempts are kept for reference.</p>'}
             </section>
             ${latest ? `<section class="typing-copy" aria-labelledby="typing-copy-heading">
                 <div class="typing-result-heading"><div>
