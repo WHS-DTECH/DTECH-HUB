@@ -73,7 +73,7 @@
         const starts = weeks();
         const required = window.TypingWeekLabels.range(starts[4], 5, starts[6], 7);
         const optional = window.TypingWeekLabels.range(starts[0], 1, starts[3], 4);
-        const rule = `During ${required}, save at least one one-minute test each week you attend DTECH. Away for every scheduled DTECH class that week? The week is excused, with no catch-up required. ${optional} have no new requirement.`;
+        const rule = `During ${required}, save at least one typing test result each week you attend DTECH. Any test duration is accepted, including tests taken outside the HUB. Away for every scheduled DTECH class that week? The week is excused, with no catch-up required. ${optional} have no new requirement.`;
         if (progress.sourceStatus === "loading") return `<p class="typing-attendance-note">${rule}</p>
             <p role="status">Checking Teacher Planner attendance and certificate status... Your typing log is ready to use.</p>`;
         if (!progress.active) return `<p class="typing-attendance-note">${rule} The attendance connection is being set up; the new certificate rule is not active yet.</p>`;
@@ -135,7 +135,7 @@
                 <p><strong>${recorded} / 14 session records started</strong> &middot; All attempts are kept.</p>
                 <div id="typing-certificate-notice">${certificateNotice()}</div>
                 <div id="typing-weekly-rules">${weeklyRulesNotice()}</div>
-                <p>Open a session in the highlighted current week. Only the current New Zealand week accepts new results; other weeks are locked. Complete a one-minute test, paste the results link here, save it, then copy your saved result into your exercise book for your teacher to sign.</p>
+                <p>Open a session in the highlighted current week. Only the current New Zealand week accepts new results; other weeks are locked. Paste your TypingTest.com results link here and save it, then copy your saved result into your exercise book for your teacher to sign. Tests taken outside the HUB and other test durations are accepted.</p>
                 ${starts.includes(state.snapshot.currentWeekStart) ? `<p class="typing-week-state"><strong>Current week: ${window.TypingWeekLabels.label(state.snapshot.currentWeekStart, starts.indexOf(state.snapshot.currentWeekStart) + 1)} &middot; ${dateLabel(state.snapshot.currentWeekStart)}</strong></p>` : '<p><strong>No current week in this log. All weeks are locked for new results.</strong></p>'}
                 <p class="typing-note">This is your electronic log, not an electronic sign-off. Scores are student-submitted. Submission dates do not verify when a test was taken.</p>
             </section>
@@ -198,12 +198,12 @@
                 <h2>${title}</h2><p>Week of ${dateLabel(weekStart)} &ndash; ${dateLabel(addDays(weekStart, 6))}</p>
                 <div id="typing-attendance-${weekStart}">${weekAttendance(weekStart)}</div>
                 ${index >= 0 && weekStart === state.snapshot.currentWeekStart && !state.snapshot.readOnly ? `<ol>
-                    <li>Launch and complete a one-minute typing test.</li>
+                    <li>Complete a TypingTest.com test, or use a result from a test you took outside the HUB.</li>
                     <li>Copy the address of the results page and return here.</li>
                     <li>Paste the link and save your result.</li>
                     <li>Copy the saved result into your exercise book for your teacher to sign.</li>
                 </ol>
-                <p id="typing-launch-label"><strong>Choose your one-minute test. Each button opens a new tab.</strong></p>
+                <p id="typing-launch-label"><strong>Optional: launch a one-minute test below. Each button opens a new tab.</strong></p>
                 <div class="typing-launch-actions" role="group" aria-labelledby="typing-launch-label">
                     <a id="typing-launch-easy" class="worksheet-btn typing-launch-easy" href="https://www.typingtest.com/test.php?minutes=1&amp;textfile=easyText.txt&amp;mode=sent&amp;result_url=%2Fresult.php" target="_blank" rel="noopener noreferrer">Easy &mdash; 1 minute &#8599;</a>
                     <a id="typing-launch-medium" class="worksheet-btn typing-launch-medium" href="https://www.typingtest.com/test.php?minutes=1&amp;textfile=mediumText.txt&amp;mode=sent&amp;result_url=%2Fresult.php" target="_blank" rel="noopener noreferrer">Medium &mdash; 1 minute &#8599;</a>
@@ -213,7 +213,7 @@
                 <form id="typing-result-form">
                     <label for="typing-result-url">Paste your TypingTest.com results page link</label>
                     <input id="typing-result-url" class="typing-result-input" type="url" maxlength="4096" required placeholder="https://www.typingtest.com/result.php?..." aria-describedby="typing-link-help">
-                    <p id="typing-link-help" class="typing-note">Use the full results address from a completed one-minute test, not the test launch link. Each submission adds an attempt; earlier results stay in your log.</p>
+                    <p id="typing-link-help" class="typing-note">Use the full TypingTest.com results address, not the test launch link. Any test duration is accepted, including tests taken outside the HUB. Each submission adds an attempt; earlier results stay in your log.</p>
                     <div class="typing-submit-actions"><button class="worksheet-btn worksheet-btn-primary" type="submit">Save result</button></div>
                 </form>` : '<p>This session is read-only. New results can only be saved in the current New Zealand week. <a href="./typing-kit.html">Return to the dashboard and open the highlighted current week.</a> Saved attempts are kept for reference.</p>'}
             </section>
@@ -221,7 +221,7 @@
                 <div class="typing-result-heading"><div>
                     <p class="typing-result-eyebrow">Your typing scorecard</p>
                     <h2 id="typing-copy-heading">Latest saved result</h2>
-                </div><span class="typing-test-badge">1-minute test</span></div>
+                </div><span class="typing-test-badge">${latest.durationSeconds}-second test</span></div>
                 <dl class="typing-scoreboard">
                     <div class="typing-metric typing-metric-date">
                         <dt>Date saved</dt>

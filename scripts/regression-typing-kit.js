@@ -168,12 +168,27 @@ test("seven Monday weeks, fourteen periods, and safe result-link extraction", ()
         resultUrl.replace("www.typingtest.com", "www.typingtest.com:444"),
         resultUrl.replace("acc=97", "acc=101"), resultUrl.replace("acc=97", "acc="),
         resultUrl.replace("nwpm=35", "nwpm=-35"), resultUrl.replace("nwpm=35", "nwpm=37"),
-        resultUrl.replace("nwpm=35", "nwpm=NaN"), resultUrl.replace("dur=60", "dur=120"),
-        resultUrl.replace("time=60", "time=20"), resultUrl.replace("unit=wpm", "unit=cpm"),
+        resultUrl.replace("nwpm=35", "nwpm=NaN"), resultUrl.replace("dur=60", "dur=0"),
+        resultUrl.replace("time=60", "time=0"), resultUrl.replace("unit=wpm", "unit=cpm"),
         resultUrl.replace("acc=97", "acc=97&acc=50"), resultUrl.replace("acc=97&", ""),
         resultUrl.replace("hits=180", "hits=180&hits=100")
     ]) assert.throws(() => parseTypingResult(bad), Error, bad);
     assert.equal(parseTypingResult(resultUrl.replace("acc=97", "acc=0").replace("nwpm=35", "nwpm=0")).netWpm, 0, "A zero score remains a valid result");
+});
+
+test("outside-HUB results with shorter or longer durations can be saved and reloaded", async t => {
+    const f = await fixture(t);
+    for (const seconds of [30, 120]) {
+        const url = resultUrl.replace("dur=60", `dur=${seconds}`).replace("time=60", `time=${seconds}`);
+        const saved = await f.call("/attempts", { method: "POST", body: {
+            weekStart: DEFAULT_START_DATE, period: 1, submissionId: randomUUID(), resultUrl: url
+        } });
+        assert.equal(saved.status, 201);
+        assert.equal(saved.body.attempt.durationSeconds, seconds);
+        assert.equal(saved.body.attempt.netWpm, 35);
+        assert.equal(saved.body.attempt.accuracy, 97);
+    }
+    assert.deepEqual((await f.call("?attendance=deferred")).body.attempts.map(attempt => attempt.durationSeconds), [30, 120]);
 });
 
 test("term week labels follow dates, with an explicit log-week fallback outside the known calendar", () => {
@@ -687,6 +702,23 @@ test("saved result shows a fourth date circle using the saved timestamp in New Z
     assert.equal((html.match(/class="typing-metric typing-metric-/g) || []).length, 4);
     assert.match(html, /When your result was saved/);
     assert.doesNotMatch(html, /<dt>Test date<\/dt>/);
+});
+
+test("outside-HUB results need no launch button and the scorecard displays the saved duration", async () => {
+    const short = { ...result, durationSeconds: 30 };
+    const ui = frontend({ search: "?week=2026-10-26&period=1", fetchSource: async (_url, options) => ({
+        ok: true, json: async () => options.method === "POST" ? { attempt: {
+            id: "1", ...short, weekStart: DEFAULT_START_DATE, period: 1, submittedAt: "2026-10-26T01:00:00Z"
+        } } : { startDate: DEFAULT_START_DATE, canManage: false, attempts: [] }
+    }) });
+    await settle();
+    assert.match(ui.get("typing-content").innerHTML, /Any test duration is accepted/);
+    ui.get("typing-result-url").value = resultUrl.replace("dur=60", "dur=30").replace("time=60", "time=30");
+    const form = ui.get("typing-result-form");
+    await form.handlers.submit({ preventDefault() {}, currentTarget: form });
+    assert.match(ui.get("typing-status").textContent, /Result saved/);
+    assert.match(ui.get("typing-content").innerHTML, /30-second test/);
+    assert.doesNotMatch(ui.get("typing-content").innerHTML, /1-minute test/);
 });
 
 test("paused teacher typing preview displays the log but disables submission and calendar controls", async () => {

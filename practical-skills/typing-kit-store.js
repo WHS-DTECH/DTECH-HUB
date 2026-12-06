@@ -86,7 +86,7 @@ function parseTypingResult(value) {
     const durationSeconds = number("dur", 3600);
     const elapsedSeconds = number("time", 3600);
     if (netWpm > grossWpm) throw new Error("Net WPM cannot be greater than gross WPM. Copy your original results link.");
-    if (durationSeconds !== 60 || elapsedSeconds !== 60) throw new Error("Complete a full one-minute typing test before saving your result.");
+    if (durationSeconds <= 0 || elapsedSeconds <= 0) throw new Error("The results link needs a positive test duration and elapsed time. Copy the full address from your results page.");
     if (url.searchParams.has("unit") && (url.searchParams.getAll("unit").length !== 1 || url.searchParams.get("unit") !== "wpm")) {
         throw new Error("Use a typing result measured in WPM.");
     }

@@ -36,8 +36,9 @@ daily records. Every submitted attempt is retained; the dashboard shows the
 latest WPM/accuracy and attempt count for each session. All scores and times
 remain available on the underlying daily page.
 
-Students use their existing Hub school Google identity. They launch a public
-one-minute TypingTest.com test in a new tab, complete it, paste the results page
+Students use their existing Hub school Google identity. They can launch a public
+one-minute TypingTest.com test in a new tab or use a test taken outside the HUB
+with any duration, then paste the results page
 URL, save, then copy the saved result into their exercise book for a handwritten
 teacher signature. Returning to the kit prompts for the link, but does not claim
 to detect completion. No scraping, TypingTest.com login, electronic teacher
@@ -48,7 +49,7 @@ Typing Kit reads, result saves, certificate actions and calendar edits.
 Calendar edits still require teaching-staff permission. A rejected sign-in
 during saving exposes the verification controls and retains the unsaved link.
 
-The server accepts completed 60-second HTTPS TypingTest.com results links,
+The server accepts HTTPS TypingTest.com results links with positive durations,
 validates score fields, and extracts net/gross WPM, accuracy and duration.
 These are **student-submitted**, not verified scores. Timestamps record submission,
 not the time of the test, and are displayed in New Zealand time. A submission ID
