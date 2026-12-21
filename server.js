@@ -11923,6 +11923,15 @@ async function requireActivityWriteAccess(req, res, next) {
   next();
 }
 
+function requireVerifiedActivityWriteAccess(req, res, next) {
+  const email = normalizeEmail(req.auth_identity?.email);
+  if (!req.auth_identity?.verified || !isSchoolEmail(email) || email !== normalizeEmail(req.authenticated_email)) {
+    res.status(401).json({ error: "Verified school sign-in is required." });
+    return;
+  }
+  return requireActivityWriteAccess(req, res, next);
+}
+
 function requireSchoolAccountAccess(req, res, next) {
   const email = normalizeEmail(getRequestUserEmail(req));
   if (!isSchoolEmail(email)) {
@@ -16896,7 +16905,7 @@ app.post("/api/admin/practical-skills/kits", requireAdminAccess, async (req, res
   }
 });
 
-app.post("/api/practicals/events", async (req, res) => {
+app.post("/api/practicals/events", requireVerifiedActivityWriteAccess, async (req, res) => {
   const title = String(req.body?.title || "").trim();
   const eventTypeRaw = String(req.body?.event_type || "Activity").trim();
   const eventType = eventTypeRaw.toLowerCase().includes("project") ? "Project" : "Activity";
@@ -16908,15 +16917,10 @@ app.post("/api/practicals/events", async (req, res) => {
   const linkedUrl = String(req.body?.linked_url || "").trim();
   const unitPlanId = String(req.body?.unit_plan_id || req.body?.unitPlanId || "").trim();
   const lessonIndex = Number.parseInt(req.body?.lesson_index ?? req.body?.lessonIndex, 10);
-  const createdByEmail = normalizeEmail(req.body?.user_email);
+  const createdByEmail = req.user_email;
 
   if (!title || !startDate) {
     res.status(400).json({ error: "title and start_date are required" });
-    return;
-  }
-
-  if (!createdByEmail || !(await canManagePracticalSchedule(createdByEmail))) {
-    res.status(403).json({ error: "Only Teacher/Admin users can add calendar events" });
     return;
   }
 
@@ -16994,13 +16998,7 @@ app.get("/api/unit-plans", async (_req, res) => {
   }
 });
 
-app.post("/api/unit-plans/resync-lessons", async (req, res) => {
-  const userEmail = normalizeEmail(req.body?.created_by_email || req.body?.user_email || req.query?.user_email || getRequestUserEmail(req));
-  if (!userEmail || !(await canManagePracticalSchedule(userEmail))) {
-    res.status(403).json({ error: "Teacher/Admin access is required." });
-    return;
-  }
-
+app.post("/api/unit-plans/resync-lessons", requireVerifiedActivityWriteAccess, async (req, res) => {
   try {
     let unitPlans = [];
 
@@ -17057,12 +17055,8 @@ app.get("/api/unit-plans/:id", async (req, res) => {
   }
 });
 
-app.post("/api/unit-plans", async (req, res) => {
-  const userEmail = normalizeEmail(req.body?.created_by_email || req.body?.user_email || getRequestUserEmail(req));
-  if (!userEmail || !(await canManagePracticalSchedule(userEmail))) {
-    res.status(403).json({ error: "Teacher/Admin access is required." });
-    return;
-  }
+app.post("/api/unit-plans", requireVerifiedActivityWriteAccess, async (req, res) => {
+  const userEmail = req.user_email;
 
   const payload = buildUnitPlanPayload(req.body, userEmail);
 
@@ -17084,17 +17078,12 @@ app.post("/api/unit-plans", async (req, res) => {
   }
 });
 
-app.put("/api/unit-plans/:id", async (req, res) => {
+app.put("/api/unit-plans/:id", requireVerifiedActivityWriteAccess, async (req, res) => {
   const unitPlanId = String(req.params.id || "").trim();
-  const userEmail = normalizeEmail(req.body?.created_by_email || req.body?.user_email || getRequestUserEmail(req));
+  const userEmail = req.user_email;
 
   if (!unitPlanId) {
     res.status(400).json({ error: "Unit plan ID is required" });
-    return;
-  }
-
-  if (!userEmail || !(await canManagePracticalSchedule(userEmail))) {
-    res.status(403).json({ error: "Teacher/Admin access is required." });
     return;
   }
 
@@ -17194,17 +17183,11 @@ app.delete("/api/unit-plans/:id", async (req, res) => {
   }
 });
 
-app.delete("/api/practicals/events/:id", async (req, res) => {
+app.delete("/api/practicals/events/:id", requireVerifiedActivityWriteAccess, async (req, res) => {
   const eventId = Number.parseInt(req.params.id, 10);
-  const userEmail = normalizeEmail(req.query.user_email || req.body?.user_email);
 
   if (!Number.isInteger(eventId) || eventId <= 0) {
     res.status(400).json({ error: "invalid event id" });
-    return;
-  }
-
-  if (!userEmail || !(await canManagePracticalSchedule(userEmail))) {
-    res.status(403).json({ error: "Only Teacher/Admin users can delete calendar events" });
     return;
   }
 
@@ -20297,7 +20280,7 @@ app.post("/api/lessons/preview-relief-docx", requireSchoolAccountAccess, lessonR
 });
 
 // POST /api/lessons — Create a new lesson
-app.post("/api/lessons", lessonResourceUpload.fields([{ name: "resourceFiles", maxCount: 12 }, { name: "exemplarFile", maxCount: 1 }]), async (req, res) => {
+app.post("/api/lessons", requireVerifiedActivityWriteAccess, lessonResourceUpload.fields([{ name: "resourceFiles", maxCount: 12 }, { name: "exemplarFile", maxCount: 1 }]), async (req, res) => {
   const body = req.body || {};
   const lessonTitle = String(body.lesson_title || body.lessonTitle || "").trim();
   const lessonType = String(body.lesson_type || body.lessonType || "").trim();
@@ -20370,7 +20353,7 @@ app.post("/api/lessons", lessonResourceUpload.fields([{ name: "resourceFiles", m
     lesson_plan: lessonPlan,
     publish_activity: parseBooleanPayload(body.publish_activity ?? body.publishActivity),
     add_to_calendar: parseBooleanPayload(body.add_to_calendar ?? body.addToCalendar),
-    created_by_email: String(body.created_by_email || getRequestUserEmail(req) || "").trim(),
+    created_by_email: req.user_email,
     created_at: String(body.created_at || new Date().toISOString()),
     updated_at: new Date().toISOString()
   };
