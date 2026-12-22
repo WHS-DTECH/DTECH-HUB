@@ -40,6 +40,13 @@ versions, and require a next review date for recurring controls. Unreviewed
 controls are not evidence of compliance. Never enter credentials, recovery
 codes or student details.
 
+The overview counts controls as verified only when marked both satisfied and
+independently verified. It separately shows unreviewed controls, open
+vulnerability notices, and accepted risks from control and recovery records,
+including reported decisions. Category links open the filtered checklist; recent
+activity opens the corresponding record. A failed notice request is shown as
+unavailable, not as zero.
+
 The reported acceptance of Licence Kit data loss is conditional: confirm the
 records are not formal assessment, mandatory safety certification or otherwise
 subject to retention requirements. Review other database-only records before

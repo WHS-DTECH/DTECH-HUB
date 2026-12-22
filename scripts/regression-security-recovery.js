@@ -2,6 +2,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
 const express = require("express");
 const { registerSecurityAudit, validateReview } = require("../.security-notices/audit-store");
 
@@ -114,4 +117,36 @@ test("the security module does not fall back to ephemeral storage", async (t) =>
   const response = await f.request("/api/admin/security-recovery", { headers: admin });
   assert.equal(response.status, 503);
   assert.equal(f.queries.length, 0);
+});
+
+test("overview counts distinguish verified, unreviewed, open notices and reported accepted risks", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "admin-security-recovery.js"), "utf8");
+  const end = source.indexOf("\n(() =>");
+  assert.ok(end > 0);
+  const context = vm.createContext({});
+  vm.runInContext(source.slice(0, end), context);
+  const data = {
+    controls: ["A", "B", "C", "D", "E"].map((id) => ({ id })),
+    records: [
+      { record_key: "control:A", kind: "control", details: { status: "satisfied", verification: "independently-verified", nextReview: "2026-12-23" } },
+      { record_key: "control:B", kind: "control", details: { status: "satisfied", verification: "reported" } },
+      { record_key: "control:C", kind: "control", details: { status: "not-reviewed" } },
+      { record_key: "control:D", kind: "control", details: { status: "not-applicable", nextReview: "2026-01-01" } },
+      { record_key: "recovery:licence-kits", kind: "recovery", details: { status: "accepted-risk", verification: "reported" } }
+    ]
+  };
+  const notices = [
+    { details: { status: "resolved", severity: "critical" } },
+    { details: { status: "in-progress", severity: "low" } },
+    { details: { status: "verification-required", severity: "high" } }
+  ];
+  const result = context.buildSecurityOverview(data, notices, "2026-12-23");
+  assert.equal(result.verified, 1);
+  assert.equal(result.reviewed, 3);
+  assert.equal(result.unreviewed, 2);
+  assert.equal(result.accepted, 1);
+  assert.equal(result.due.length, 1);
+  assert.equal(result.openNotices.length, 2);
+  assert.equal(result.openNotices[0].details.severity, "high");
+  assert.equal(context.buildSecurityOverview(data, null, "2026-12-23").openNotices, null);
 });

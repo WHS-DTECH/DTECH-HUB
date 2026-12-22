@@ -9,6 +9,40 @@
   <link rel="stylesheet" href="styles.css">
   <style>
     .audit-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0; }
+    .topbar > a:not(.brand) { color: #fff; }
+    .audit-tabs button, .audit-tabs a { display: inline-flex; align-items: center; border: 1px solid #736093; border-radius: 6px; background: #fff; color: #34204e; padding: 9px 13px; cursor: pointer; font: inherit; text-decoration: none; }
+    .audit-tabs button[aria-current="page"] { background: #43245f; border-color: #43245f; color: #fff; }
+    .security-overview { background: #fff; border: 1px solid #dcd5e4; border-radius: 14px; padding: clamp(18px, 3vw, 32px); }
+    .security-overview h2, .security-overview h3 { margin-top: 0; }
+    .security-overview-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .security-eyebrow { color: #694485; font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 6px; }
+    .security-count { color: #5b5364; font-size: .9rem; }
+    .security-prompt { background: #f5f2f8; border: 1px solid #e3dbea; border-radius: 10px; padding: 18px; margin: 12px 0 20px; }
+    .security-prompt h3 { margin-bottom: 6px; }
+    .security-prompt p { margin: 0 0 12px; }
+    .security-prompt details { margin-top: 10px; }
+    .security-prompt textarea { box-sizing: border-box; display: block; width: 100%; min-height: 110px; margin-top: 8px; padding: 10px; }
+    .security-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .security-metric { border: 1px solid #e0d9e7; border-radius: 10px; padding: 16px; background: #fcfbfd; }
+    .security-metric strong { display: block; color: #34204e; font-size: 1.8rem; line-height: 1.15; }
+    .security-metric h3 { font-size: .95rem; margin: 8px 0 4px; }
+    .security-metric p { color: #5b5364; font-size: .82rem; margin: 0; }
+    .security-summary { color: #5b5364; font-size: .9rem; margin: 14px 0 24px; }
+    .security-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 32px; }
+    .security-categories, .security-activity, .security-attention { list-style: none; margin: 0; padding: 0; }
+    .security-categories button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #e8e2ed; padding: 12px 2px; color: #34204e; cursor: pointer; }
+    .security-categories button:hover { background: #f8f5fb; }
+    .security-categories small { display: block; color: #625a69; }
+    .security-categories .security-arrow { font-size: 1.2rem; }
+    .security-side section + section { margin-top: 28px; }
+    .security-attention li { background: #fff7e8; border-left: 3px solid #d28a18; padding: 10px 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+    .security-attention small, .security-activity small { display: block; color: #625a69; }
+    .security-activity li { padding: 8px 0; border-bottom: 1px solid #e8e2ed; overflow-wrap: anywhere; }
+    .security-link { display: inline-block; color: #492967; font-weight: 700; margin-top: 10px; }
+    .security-link-button { border: 0; background: transparent; padding: 0; text-align: left; color: #492967; text-decoration: underline; cursor: pointer; font: inherit; }
+    .security-maintenance { font-size: .92rem; }
+    @media (max-width: 760px) { .security-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .security-columns { grid-template-columns: 1fr; gap: 24px; } }
+    @media (max-width: 400px) { .security-metrics { grid-template-columns: 1fr; } }
     .audit-layout { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); gap: 24px; }
     #audit-list button { display: block; width: 100%; text-align: left; padding: 10px; margin: 5px 0; }
     #audit-form label { display: block; margin: 12px 0; }
@@ -36,23 +70,60 @@
       <nav class="audit-tabs" aria-label="Security sections">
         <button type="button" data-audit-view="overview">Security Overview</button>
         <button type="button" data-audit-view="controls">Audit Checklist</button>
-        <a class="button button-secondary" href="admin-security-notices.html">Vulnerability Register</a>
+        <a href="admin-security-notices.html">Vulnerability Register</a>
         <button type="button" data-audit-view="recovery">Disaster Recovery Register</button>
         <button type="button" data-audit-view="history">Audit History</button>
       </nav>
       <button id="audit-reload" class="button button-secondary" type="button">Reload</button>
       <p id="audit-status" role="status" aria-live="polite"></p>
-      <section id="audit-overview">
-        <h2>Security Overview</h2>
-        <p id="audit-summary"></p>
-        <h3>Maintenance schedule</h3>
-        <ul>
-          <li>Monthly: review direct and transitive dependency advisories.</li>
-          <li>Each school term: review access, privileged roles, Google API permissions and essential recovery arrangements.</li>
-          <li>Before deploying new functionality: review its security implications.</li>
-          <li>Annually: review security and privacy overall. Respond to significant advisories as required.</li>
-        </ul>
-        <p>Licence Kit records: loss is accepted only if they are not formal assessment records, mandatory safety certification or otherwise subject to retention requirements. Verify that condition.</p>
+      <section id="audit-overview" class="security-overview" hidden>
+        <div class="security-overview-head">
+          <div><p class="security-eyebrow">At a glance</p><h2>Security Overview</h2></div>
+          <span id="audit-control-count" class="security-count"></span>
+        </div>
+        <section class="security-prompt" aria-labelledby="audit-prompt-heading">
+          <h3 id="audit-prompt-heading">Run a review with Copilot</h3>
+          <p>Copy a starting request into your Copilot conversation. This does not start a review automatically.</p>
+          <button id="audit-copy-prompt" class="button button-primary" type="button">Copy review request</button>
+          <span id="audit-copy-status" role="status" aria-live="polite"></span>
+          <details id="audit-prompt-details">
+            <summary>View or copy the request manually</summary>
+            <label for="audit-prompt-text">Review request</label>
+            <textarea id="audit-prompt-text" readonly>Review DTECH-HUB's security and disaster recovery arrangements using its existing audit checklist and vulnerability register. Check evidence, distinguish reported arrangements from independently verified results, and document findings, remediation, testing and outstanding risks. Do not include credentials, secrets or student details. Preserve legitimate teaching workflows and use the isolated test environment where appropriate.</textarea>
+          </details>
+        </section>
+        <div class="security-metrics" aria-label="Security review summary">
+          <article class="security-metric"><strong id="audit-verified">—</strong><h3>Verified controls</h3><p>Satisfied and independently verified.</p></article>
+          <article class="security-metric"><strong id="audit-unreviewed">—</strong><h3>Controls not yet reviewed</h3><p>No review, or marked not reviewed.</p></article>
+          <article class="security-metric"><strong id="audit-open-notices">—</strong><h3>Notices needing attention</h3><p>Verification required or in progress.</p></article>
+          <article class="security-metric"><strong id="audit-accepted">—</strong><h3>Accepted risks</h3><p>Recorded in controls or recovery, including reported decisions.</p></article>
+        </div>
+        <p id="audit-summary" class="security-summary"></p>
+        <div class="security-columns">
+          <section aria-labelledby="audit-categories-heading">
+            <h3 id="audit-categories-heading">Security audit categories</h3>
+            <p>Choose a category to review its controls.</p>
+            <ul id="audit-categories" class="security-categories"></ul>
+          </section>
+          <div class="security-side">
+            <section aria-labelledby="audit-attention-heading">
+              <h3 id="audit-attention-heading">What needs attention</h3>
+              <ul id="audit-attention" class="security-attention"></ul>
+              <a class="security-link" href="admin-security-notices.html">View vulnerability register &rarr;</a>
+            </section>
+            <section aria-labelledby="audit-activity-heading">
+              <h3 id="audit-activity-heading">Recent audit activity</h3>
+              <ul id="audit-activity" class="security-activity"></ul>
+              <button class="security-link security-link-button" type="button" data-audit-view="history">View audit history &rarr;</button>
+            </section>
+            <section class="security-maintenance">
+              <h3>Maintenance schedule</h3>
+              <p>Review dependencies monthly; access, privileged permissions, Google API permissions and essential recovery arrangements each term; new functionality before deployment; and overall security and privacy annually. Respond to significant advisories as needed.</p>
+              <p>Licence Kit loss is accepted only if the records are not formal assessment, mandatory safety certification or otherwise subject to retention requirements. Verify this condition.</p>
+              <button class="security-link security-link-button" type="button" data-audit-view="recovery">View recovery register &rarr;</button>
+            </section>
+          </div>
+        </div>
       </section>
       <section id="audit-editor" hidden>
         <h2 id="audit-heading"></h2>
