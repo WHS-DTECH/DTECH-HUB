@@ -112,7 +112,7 @@ test("expired sessions and cross-site session creation are rejected", async (t) 
 
 test("admin access ignores a signed-in student's forged role hint", async () => {
     const source = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
-    const start = source.indexOf("async function requireAdminAccess(");
+    const start = source.indexOf("async function hasHubAdminRole(");
     const end = source.indexOf('\napp.get("/api/health"', start);
     assert.ok(start >= 0 && end > start);
     const context = vm.createContext({
@@ -168,4 +168,24 @@ test("student directory returns only the signed-in student's linked snapshots", 
     }
     assert.deepEqual(await getRows("student@school.nz"), rows.slice(0, 2));
     assert.deepEqual(await getRows("teacher@school.nz"), rows);
+});
+
+test("responses include browser security headers without advertising Express", async (t) => {
+    const source = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+    const start = source.indexOf('app.disable("x-powered-by")');
+    const end = source.indexOf("\nconst PORT =", start);
+    assert.ok(start >= 0 && end > start);
+    const app = express();
+    vm.runInNewContext(source.slice(start, end), { app });
+    app.get("/", (_req, res) => res.status(401).send("Sign in"));
+    const server = await new Promise((resolve) => {
+        const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
+    });
+    t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/`);
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+    assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN");
+    assert.equal(response.headers.get("x-powered-by"), null);
 });

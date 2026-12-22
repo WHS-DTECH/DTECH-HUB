@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="hub-google-client-id" content="239433605438-ur2omagmkluhhn7i319g0i82l4l5l1j8.apps.googleusercontent.com">
+  <meta name="hub-google-allowed-domain" content="westlandhigh.school.nz">
+  <title>Security &amp; Disaster Recovery | DTECH-HUB</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .audit-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0; }
+    .audit-layout { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 2fr); gap: 24px; }
+    #audit-list button { display: block; width: 100%; text-align: left; padding: 10px; margin: 5px 0; }
+    #audit-form label { display: block; margin: 12px 0; }
+    #audit-form label[hidden] { display: none; }
+    #audit-form input:not([type=checkbox]), #audit-form select, #audit-form textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px; }
+    #audit-form textarea { min-height: 75px; }
+    #audit-history { white-space: pre-wrap; overflow-wrap: anywhere; }
+    @media (max-width: 700px) { .audit-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <nav class="topbar" aria-label="Primary">
+      <a class="brand" href="index.html">Computer Lab</a>
+      <a href="admin-menu.html">Admin Menu</a>
+      <div class="utility-actions">
+        <button id="hub-google-signin" type="button">Sign in with Google</button>
+        <button id="hub-google-signout" type="button" hidden>Sign out</button>
+        <button id="hub-user-badge" type="button" hidden aria-label="Open profile"></button>
+      </div>
+    </nav>
+    <main class="admin-page-wrap">
+      <h1>Security &amp; Disaster Recovery</h1>
+      <p>Admin only. Reported arrangements are not independently verified until evidence has been checked. Never enter secrets, recovery codes or student details.</p>
+      <nav class="audit-tabs" aria-label="Security sections">
+        <button type="button" data-audit-view="overview">Security Overview</button>
+        <button type="button" data-audit-view="controls">Audit Checklist</button>
+        <a class="button button-secondary" href="admin-security-notices.html">Vulnerability Register</a>
+        <button type="button" data-audit-view="recovery">Disaster Recovery Register</button>
+        <button type="button" data-audit-view="history">Audit History</button>
+      </nav>
+      <button id="audit-reload" class="button button-secondary" type="button">Reload</button>
+      <p id="audit-status" role="status" aria-live="polite"></p>
+      <section id="audit-overview">
+        <h2>Security Overview</h2>
+        <p id="audit-summary"></p>
+        <h3>Maintenance schedule</h3>
+        <ul>
+          <li>Monthly: review direct and transitive dependency advisories.</li>
+          <li>Each school term: review access, privileged roles, Google API permissions and essential recovery arrangements.</li>
+          <li>Before deploying new functionality: review its security implications.</li>
+          <li>Annually: review security and privacy overall. Respond to significant advisories as required.</li>
+        </ul>
+        <p>Licence Kit records: loss is accepted only if they are not formal assessment records, mandatory safety certification or otherwise subject to retention requirements. Verify that condition.</p>
+      </section>
+      <section id="audit-editor" hidden>
+        <h2 id="audit-heading"></h2>
+        <label id="audit-filter-label">Category
+          <select id="audit-filter"><option value="">All categories</option></select>
+        </label>
+        <button id="audit-new" type="button" hidden>New recovery item</button>
+        <div class="audit-layout">
+          <div id="audit-list" aria-label="Records"></div>
+          <div>
+            <p id="audit-description"></p>
+            <form id="audit-form" hidden>
+              <label id="audit-title-label">Title<input name="title" maxlength="200"></label>
+              <label>Status<select name="status"><option value="not-reviewed">Not reviewed</option><option value="in-progress">In progress</option><option value="satisfied">Satisfied</option><option value="deferred">Deferred</option><option value="accepted-risk">Accepted risk</option><option value="not-applicable">Not applicable</option></select></label>
+              <label>Evidence level<select name="verification"><option value="unknown">Unknown</option><option value="reported">Reported</option><option value="independently-verified">Independently verified</option></select></label>
+              <label>Remediation progress<select name="progress"><option value="unknown">Unknown</option><option value="not-implemented">Not implemented</option><option value="implemented">Implemented</option><option value="tested">Tested</option><option value="deployed">Deployed</option></select></label>
+              <label id="audit-classification-label">Recovery classification<select name="classification"><option value="unknown">Unknown</option><option value="source">Reconstructable from source</option><option value="drive">Reconstructable from Google Drive</option><option value="database-only">Database only</option><option value="accepted-loss">Loss accepted, subject to retention requirements</option></select></label>
+              <label>Review date<input name="reviewDate" type="date" required></label>
+              <label>Next review date<input name="nextReview" type="date"></label>
+              <label>Evidence<textarea name="evidence" maxlength="4000"></textarea></label>
+              <label>Findings<textarea name="findings" maxlength="4000"></textarea></label>
+              <label>Remediation<textarea name="remediation" maxlength="4000"></textarea></label>
+              <label>Testing / deployment evidence<textarea name="testing" maxlength="4000"></textarea></label>
+              <label>Justification for deferred, accepted or non-applicable status<textarea name="justification" maxlength="4000"></textarea></label>
+              <label><input name="noSecrets" type="checkbox" required> I confirm this record contains no secrets or student details.</label>
+              <button class="button button-primary" type="submit">Save review</button>
+              <p id="audit-meta"></p>
+            </form>
+          </div>
+        </div>
+      </section>
+      <section id="audit-history-section" hidden>
+        <h2>Audit History</h2>
+        <p>Earlier saved versions are retained when a record is reviewed again.</p>
+        <pre id="audit-history"></pre>
+      </section>
+    </main>
+  </div>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="script.js"></script>
+  <script src="admin-security-recovery.js"></script>
+</body>
+</html>

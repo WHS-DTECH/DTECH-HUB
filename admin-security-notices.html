@@ -11,7 +11,7 @@
   <style>
     .notice-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 24px; }
     #notice-form label { display: block; margin: 14px 0; }
-    #notice-form input, #notice-form textarea, #notice-form select { display: block; width: 100%; box-sizing: border-box; padding: 8px; }
+    #notice-form input:not([type=checkbox]), #notice-form textarea, #notice-form select { display: block; width: 100%; box-sizing: border-box; padding: 8px; }
     #notice-form textarea { min-height: 100px; }
     #notice-list button { display: block; width: 100%; text-align: left; padding: 12px; margin-bottom: 8px; }
     #notice-image { max-width: 100%; }
@@ -32,7 +32,7 @@
     </nav>
     <main class="admin-page-wrap">
       <h1>Security Vulnerability Notices</h1>
-      <p>Admin-only advisory register. A recorded action is not proof of remediation: retain deployment and runtime evidence before closing a notice.</p>
+      <p>Admin-only advisory register. A recorded action is not proof of remediation: retain deployment and runtime evidence before closing a notice. Never enter secrets or student details.</p>
       <button id="notice-reload" class="button button-secondary" type="button">Reload notices</button>
       <button id="notice-new" class="button button-secondary" type="button" disabled>New notice</button>
       <p id="notice-status" role="status" aria-live="polite"></p>
@@ -49,6 +49,7 @@
             <label>Remediation / actions applied<textarea name="remediation" maxlength="12000"></textarea></label>
             <label>Verification evidence (required to close)<textarea name="verification" maxlength="12000"></textarea></label>
             <label>Source URL (HTTPS)<input name="sourceUrl" type="url" maxlength="2000"></label>
+            <label><input name="noSecrets" type="checkbox" required> I confirm this notice contains no secrets or student details.</label>
             <button id="notice-save" class="button button-primary" type="submit">Save notice</button>
             <p id="notice-meta"></p>
           </form>

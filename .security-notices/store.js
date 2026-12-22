@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("node:path");
+const containsSecret = require("./sensitive-text");
 
 const RENDER_NOTICE = {
   title: "Render: Ghostscript / ImageMagick - Upload2Shell",
@@ -13,15 +14,48 @@ const RENDER_NOTICE = {
   sourceUrl: "https://nvd.nist.gov/vuln/detail/CVE-2026-125396",
   receivedOn: "2026-11-26"
 };
+const INITIAL_FINDINGS = [
+  ["teacher-files-2026", {
+    title: "Student access to private teacher files", reference: "Access control", severity: "high", status: "in-progress",
+    notice: "Repository static serving allowed signed-in students to request files in TeacherFiles, including files not intended for students.",
+    remediation: "Restrict the folder to verified staff and explicitly published student files. Review existing student links before deployment.",
+    verification: "Repository review identified the static route. Local regression tests cover staff, student, publication, revocation and database failure. Production deployment and existing links have not been verified.",
+    sourceUrl: "", receivedOn: "2026-12-23"
+  }],
+  ["database-tls-2026", {
+    title: "Database TLS certificate verification disabled", reference: "CWE-295", severity: "medium", status: "verification-required",
+    notice: "The PostgreSQL client configuration disables certificate verification when DATABASE_URL is set. This weakens protection against a network attacker able to intercept the connection.",
+    remediation: "Test a verified TLS configuration and the correct Render trust chain in the isolated service before changing production.",
+    verification: "Confirmed in server.js configuration. Exploitation and the production network trust boundary have not been independently demonstrated.",
+    sourceUrl: "", receivedOn: "2026-12-23"
+  }],
+  ["google-drive-scope-2026", {
+    title: "Broad Drive consent and browser-stored tokens", reference: "Least privilege", severity: "medium", status: "verification-required",
+    notice: "The unified Google consent requests full Drive access and authentication data is stored in browser storage. A script compromise could expose the resulting access.",
+    remediation: "Inventory required write workflows and test narrower scopes and safer token handling in an isolated Google project before changing production.",
+    verification: "Scope and browser storage confirmed in script.js. A script compromise or practical exploit has not been demonstrated.",
+    sourceUrl: "", receivedOn: "2026-12-23"
+  }],
+  ["browser-headers-2026", {
+    title: "Missing browser security headers", reference: "Browser hardening", severity: "low", status: "in-progress",
+    notice: "The reviewed application did not centrally set MIME sniffing, framing and referrer protections.",
+    remediation: "Add compatible response headers and validate existing embedded content and login workflows.",
+    verification: "Header changes are present locally; full browser compatibility and production deployment have not yet been verified.",
+    sourceUrl: "", receivedOn: "2026-12-23"
+  }]
+];
 const STATUSES = ["verification-required", "in-progress", "resolved", "not-affected"];
 const SEVERITIES = ["critical", "high", "medium", "low"];
 
 function validateNotice(body) {
+  if (body?.noSecrets !== true) {
+    throw Object.assign(new Error("Confirm this notice contains no secrets or student details."), { status: 400 });
+  }
   const limits = { title: 200, reference: 100, notice: 12000, remediation: 12000, verification: 12000, sourceUrl: 2000 };
   const value = {};
   for (const [key, limit] of Object.entries(limits)) {
-    if (typeof body?.[key] !== "string" || body[key].trim().length > limit) {
-      throw Object.assign(new Error(`Enter valid ${key} text (maximum ${limit} characters).`), { status: 400 });
+    if (typeof body?.[key] !== "string" || body[key].trim().length > limit || containsSecret(body[key])) {
+      throw Object.assign(new Error(`Enter valid ${key} text without credentials (maximum ${limit} characters).`), { status: 400 });
     }
     value[key] = body[key].trim();
   }
@@ -61,6 +95,11 @@ function registerSecurityNotices(app, { pool, hasDatabase, getVerifiedEmail, isA
         await pool.query(`INSERT INTO security_notices (seed_key, details, created_by, updated_by)
           VALUES ($1, $2::jsonb, 'system', 'system') ON CONFLICT (seed_key) DO NOTHING`,
         ["render-upload2shell-2026", JSON.stringify(RENDER_NOTICE)]);
+        for (const [key, finding] of INITIAL_FINDINGS) {
+          await pool.query(`INSERT INTO security_notices (seed_key, details, created_by, updated_by)
+            VALUES ($1, $2::jsonb, 'system', 'system') ON CONFLICT (seed_key) DO NOTHING`,
+          [key, JSON.stringify(finding)]);
+        }
       })().catch((error) => { schema = null; throw error; });
     }
     await schema;

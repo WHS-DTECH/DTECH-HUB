@@ -174,6 +174,13 @@ try {
 
 const app = express();
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.set("X-Frame-Options", "SAMEORIGIN");
+  next();
+});
 const PORT = process.env.PORT || 3000;
 const SERVER_STARTED_AT = new Date().toISOString();
 const RELIEF_PLAN_BASE_URL = "https://tech-learningsites.onrender.com";
@@ -6508,6 +6515,11 @@ require("./.security-notices/store").registerSecurityNotices(app, {
     return Boolean(match?.admin) || /\badmin\b/i.test(role);
   }
 });
+require("./.security-notices/audit-store").registerSecurityAudit(app, {
+  pool, hasDatabase,
+  getVerifiedEmail: (req) => req.auth_identity?.verified && isSchoolEmail(req.auth_identity.email) ? req.auth_identity.email : "",
+  isAdmin: (email) => hasHubAdminRole(email, { strictRead: true })
+});
 require("./staff-evidence-package").registerStaffEvidencePackages(app, {
   getVerifiedEmail: (req) => req.auth_identity?.verified && isSchoolEmail(req.auth_identity.email) ? req.auth_identity.email : "",
   isStaff: canManagePracticalSchedule,
@@ -6533,6 +6545,11 @@ require("./staff-evidence-package").registerStaffEvidencePackages(app, {
     return { activityName: activity.name, evidence: normalizeEvidenceStepsPayload(row.evidence_steps),
       copies: Array.isArray(row.template_copies) ? row.template_copies : [] };
   }
+});
+require("./teacher-files-access").registerTeacherFilesAccess(app, {
+  pool, hasDatabase, root: __dirname,
+  getVerifiedEmail: (req) => req.auth_identity?.verified && isSchoolEmail(req.auth_identity.email) ? req.auth_identity.email : "",
+  isStaff: (email) => canManagePracticalSchedule(email, { strictRead: true })
 });
 app.use(express.static(__dirname, { dotfiles: "ignore" }));
 

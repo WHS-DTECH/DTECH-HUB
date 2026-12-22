@@ -9,7 +9,7 @@ const { registerSecurityNotices, validateNotice } = require("../.security-notice
 const valid = {
   title: "Test advisory", reference: "CVE-test", severity: "high", status: "verification-required",
   notice: "Test notice", remediation: "", verification: "", sourceUrl: "https://example.org/advisory",
-  receivedOn: "2026-11-26"
+  receivedOn: "2026-11-26", noSecrets: true
 };
 async function fixture(t, { database = true, conflict = false } = {}) {
   const queries = [];
@@ -88,7 +88,7 @@ test("Admin can persist and reload a notice; seed is idempotent and user text is
   assert.equal(created.status, 201);
   const listed = await f.request("", { headers: { Authorization: "Bearer admin" } });
   assert.equal((await listed.json()).notices[0].details.title, title);
-  assert.equal(f.queries.filter(({ sql }) => sql.includes("ON CONFLICT")).length, 1);
+  assert.equal(f.queries.filter(({ sql }) => sql.includes("ON CONFLICT")).length, 5);
   assert.ok(f.queries.every(({ sql }) => !sql.includes(title)));
 });
 
@@ -103,6 +103,8 @@ test("updates preserve previous details and require the current version", async 
 });
 
 test("closing a notice requires evidence; unsafe URLs, dates and oversized text are rejected", () => {
+  assert.throws(() => validateNotice({ ...valid, noSecrets: false }), /no secrets/);
+  assert.throws(() => validateNotice({ ...valid, notice: "password=secret" }), /without credentials/);
   assert.throws(() => validateNotice({ ...valid, status: "resolved" }), /verification evidence/);
   assert.throws(() => validateNotice({ ...valid, sourceUrl: "javascript:alert(1)" }), /HTTPS/);
   assert.throws(() => validateNotice({ ...valid, sourceUrl: "https://user:secret@example.org" }), /credentials/);

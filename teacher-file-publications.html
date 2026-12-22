@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student File Access | DTECH-HUB</title>
+  <meta name="hub-google-client-id" content="239433605438-ur2omagmkluhhn7i319g0i82l4l5l1j8.apps.googleusercontent.com">
+  <meta name="hub-google-allowed-domain" content="westlandhigh.school.nz">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <nav class="topbar" aria-label="Primary">
+      <a class="brand" href="index.html">Computer Lab</a>
+      <a href="teacher-view.html">Teacher View</a>
+      <div class="utility-actions">
+        <button id="hub-google-signin" type="button">Sign in with Google</button>
+        <button id="hub-google-signout" type="button" hidden>Sign out</button>
+        <button id="hub-user-badge" type="button" hidden aria-label="Open profile"></button>
+      </div>
+    </nav>
+    <main class="admin-page-wrap">
+      <h1>Student file access</h1>
+      <p>Only publish files intended for every signed-in student. Teacher files remain available to teachers without publication.</p>
+      <p>Enter the file's existing DTECH-HUB path, beginning with <code>/TeacherFiles/</code>. Publishing permits students to open it; it does not create a lesson link.</p>
+      <form id="file-publication-form">
+        <label for="file-publication-path">File path</label>
+        <input id="file-publication-path" name="path" type="text" required size="70" placeholder="/TeacherFiles/Lesson Plans/example.pdf">
+        <button class="button button-primary" type="submit">Publish for students</button>
+      </form>
+      <p id="file-publication-status" role="status" aria-live="polite"></p>
+      <h2>Published files</h2>
+      <ul id="file-publication-list"></ul>
+    </main>
+  </div>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="script.js"></script>
+  <script src="teacher-file-publications.js"></script>
+</body>
+</html>

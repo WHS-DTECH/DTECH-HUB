@@ -67,6 +67,7 @@
     status.textContent = "Saving notice...";
     try {
       const body = Object.fromEntries(new FormData(form));
+      body.noSecrets = form.elements.namedItem("noSecrets").checked;
       if (selected) body.version = selected.version;
       const result = await request(selected ? `${endpoint}/${selected.id}` : endpoint, {
         method: selected ? "PUT" : "POST", body: JSON.stringify(body)

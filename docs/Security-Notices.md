@@ -29,3 +29,40 @@ later deployments do not overwrite Admin updates.
   patch evidence before closing it. Never paste credentials into this register.
 
 Run focused checks with `node --test scripts/regression-security-notices.js`.
+
+## Security and disaster recovery
+
+Open **Admin Menu > Security & Disaster Recovery** for the 83-control checklist,
+recovery register, maintenance schedule and audit history. The vulnerability
+register remains the existing Security Vulnerability Notices page. Reviews
+distinguish reported evidence from independent verification, retain earlier
+versions, and require a next review date for recurring controls. Unreviewed
+controls are not evidence of compliance. Never enter credentials, recovery
+codes or student details.
+
+The reported acceptance of Licence Kit data loss is conditional: confirm the
+records are not formal assessment, mandatory safety certification or otherwise
+subject to retention requirements. Review other database-only records before
+deciding whether further recovery measures are needed.
+
+The initial repository findings are seeded once without overwriting subsequent
+Admin updates. Their remediation, deployment and external-account status remain
+unverified unless recorded evidence says otherwise.
+
+## Student access to teacher files
+
+Teacher files are available to verified staff. Students can open only explicitly
+published files. A small set of student resources already linked in the relief
+lesson page is initially published; other existing lesson links must be
+reviewed and explicitly published if intended for all signed-in students.
+
+In **Teacher View > Manage student file access**, enter the existing
+`/TeacherFiles/...` path and select **Publish for students**. This does not add
+a lesson link. The list also allows student access to be removed. Publication
+requires the file to exist on the web service; uploading a file to a temporary
+service filesystem does not guarantee it survives redeployment. If the
+publication database or staff access check is unavailable, access fails closed.
+
+Run the related checks with `node --test scripts/regression-security-recovery.js
+scripts/regression-security-notices.js scripts/regression-teacher-files-access.js
+scripts/regression-hub-access.js`.
