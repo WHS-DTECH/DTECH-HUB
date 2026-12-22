@@ -81,5 +81,13 @@ Submitted work continues to use the existing individual-file sharing workflow.
 This change does not inspect or revoke previously granted Drive permissions;
 review those separately before changing them.
 
+SeniorDTECH students can deliberately enable anyone-with-the-link Viewer
+access for their own final submission ZIP or a selected Drive file or folder
+from the Senior Task List. Folder access includes current and future contents.
+The option does not change existing link permissions and warns when an item
+already has a broader link role. Google Workspace sharing restrictions still
+apply. Students must send the link to the moderator and submit separately.
+
 Run the related checks with `node --test scripts/regression-login-apps.js
-scripts/regression-testing-template-preservation.js scripts/regression-blueprint-sharing.js`.
+scripts/regression-testing-template-preservation.js scripts/regression-blueprint-sharing.js
+scripts/regression-moderation-sharing.js`.

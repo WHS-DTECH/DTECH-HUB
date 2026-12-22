@@ -19,6 +19,7 @@ const { DOCUMENTATION_TEMPLATE_ID, documentationPresentationId, normalizeDocumen
 const { outcomeRepositories, createOutcomeArchiveStore, createGithubZipSizeReader } = require("./github-outcome");
 const { createDriveResumableUploader } = require("./drive-resumable-upload");
 const { submissionSummary, inspectSubmissionPackage, createSubmissionZipResponse } = require("./submission-package");
+const { createModerationSharing } = require("./moderation-sharing");
 const { additionalSlideshowId, additionalSlideshowTemplateId, additionalSlideshowPdfTemplateId } = require("./submission-slideshows");
 const { trelloReportSources, resolveReportBoards, createTrelloReportPdf, createTrelloReportStore } = require("./trello-report");
 const { registerTypingKit, withTypingKitCard } = require("./practical-skills/typing-kit-store");
@@ -18918,6 +18919,32 @@ async function loadFinalOutcomeContext(req) {
   const saved = copies.find((entry) => entry?.templateId === "final-digital-outcome-zip") || null;
   return { email, activityId, repositories, saved, evidence, copies };
 }
+
+const shareForModeration = createModerationSharing({ verifyDriveTokenForStudent, driveApiRequest, normalizeEmail });
+
+app.post("/api/activities/:id/moderation-sharing", async (req, res) => {
+  try {
+    const context = await loadFinalOutcomeContext(req);
+    if (req.body?.confirmed !== true) throw Object.assign(new Error("Confirm that you want to share this item."), { status: 400 });
+    let fileUrl = String(req.body?.fileUrl || "").trim();
+    if (req.body?.target === "package") {
+      const saved = context.copies.find((copy) => copy?.templateId === "final-submission-package");
+      if (!saved?.submissionPackage?.builtAt || !saved.fileUrl || saved.fileUrl !== fileUrl) {
+        throw Object.assign(new Error("The saved Final Package has changed. Reload the Task List and try again."), { status: 409 });
+      }
+      fileUrl = saved.fileUrl;
+    } else if (req.body?.target !== "selected") {
+      throw Object.assign(new Error("Choose a file or folder to share."), { status: 400 });
+    }
+    const result = await shareForModeration({
+      studentEmail: context.email, fileUrl, driveAccessToken: String(req.body?.driveAccessToken || "").trim()
+    });
+    res.set("Cache-Control", "no-store").json(result);
+  } catch (error) {
+    if (!error.status || error.status >= 500) console.error("[moderation-sharing] Request failed:", error.name);
+    res.status(error.status || 500).json({ error: error.message || "Could not share this item for moderation." });
+  }
+});
 
 app.post("/api/activities/:id/slideshow-pdf", async (req, res) => {
   try {
