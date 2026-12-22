@@ -10,6 +10,7 @@ const { registerInternalDeadline } = require("./internal-deadline");
 const mammoth = require("mammoth");
 const nodemailer = require("nodemailer");
 const { Pool } = require("pg");
+const { databasePoolConfig } = require("./database-connection");
 const { PASSWORD_PROBLEMS_ID, APPS_WORDSEARCH_ID, withShortLoginKit, withLoginAppsActivity, withLearningSitesActivity, withPasswordProblemsActivity, withLoginIdentityActivity, getStudentAssessment, gradePasswordProblems, gradeLoginIdentity, gradeAppsWordsearch } = require("./practical-skills-assessment");
 const { LEARNING_SITES_ID, getHuntProfile, gradeLearningSites, getCourseProgrammeFolder, needsCourseCheckIn } = require("./learning-sites-assessment");
 const { SEARCH_RESEARCH_REPORT_FILE_NAME, resolveResearchReportTemplateId, getResearchReportProgrammeFolder, buildResearchReportReplacements, applyResearchReportReplacements, gradeResearchReport } = require("./research-report");
@@ -500,10 +501,7 @@ const DEFAULT_TEMPLATE_LIBRARY_ENTRIES = [
   }
 ];
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false
-});
+const pool = new Pool(databasePoolConfig(process.env.DATABASE_URL));
 
 const googleAuthClient = OAuth2Client ? new OAuth2Client() : null;
 

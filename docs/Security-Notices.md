@@ -56,6 +56,18 @@ The initial repository findings are seeded once without overwriting subsequent
 Admin updates. Their remediation, deployment and external-account status remain
 unverified unless recorded evidence says otherwise.
 
+## Database TLS
+
+When `DATABASE_URL` is configured, PostgreSQL connections require certificate
+and hostname verification. A URL may specify `sslmode=verify-full` or
+`ssl=true`; conflicting TLS modes and TLS override parameters are rejected at
+startup. Render's internal PostgreSQL endpoint does not support verified
+connections. Before deploying this change there, configure and test a trusted
+external connection and explicitly review its network access restrictions.
+Do not include database credentials in the security register.
+
+Run the configuration checks with `node --test scripts/regression-database-tls.js`.
+
 ## Student access to teacher files
 
 Teacher files are available to verified staff. Students can open only explicitly
