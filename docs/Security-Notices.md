@@ -73,3 +73,13 @@ publication database or staff access check is unavailable, access fails closed.
 Run the related checks with `node --test scripts/regression-security-recovery.js
 scripts/regression-security-notices.js scripts/regression-teacher-files-access.js
 scripts/regression-hub-access.js`.
+
+## Student Drive folders
+
+Folder setup, status checks and template copying do not grant link-wide access.
+Submitted work continues to use the existing individual-file sharing workflow.
+This change does not inspect or revoke previously granted Drive permissions;
+review those separately before changing them.
+
+Run the related checks with `node --test scripts/regression-login-apps.js
+scripts/regression-testing-template-preservation.js scripts/regression-blueprint-sharing.js`.

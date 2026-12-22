@@ -127,7 +127,7 @@ function gradeAppsWordsearch(answers, driveReady) {
     return { id: app.word, correct, explanation: `${correct ? "" : `Find ${app.word} in the word search. `}${app.provider} ${app.word === "ONEDRIVE" ? "OneDrive" : app.word}: ${app.use}` };
   });
   results.push(
-    { id: "google-drive", correct: Boolean(driveReady), explanation: driveReady ? "Your WHS-DTECH folder is ready with anyone-with-the-link Editor sharing." : "Use Set up Google Drive to create or confirm your WHS-DTECH folder and sharing first." },
+    { id: "google-drive", correct: Boolean(driveReady), explanation: driveReady ? "Your WHS-DTECH folder is ready." : "Use Set up Google Drive to create or confirm your WHS-DTECH folder first." },
     { id: "microsoft", correct: cleanAnswers.microsoftReady, explanation: "Open OneDrive with your school Microsoft account, then tick the confirmation. Ask your teacher if your account is not available." }
   );
   const score = results.filter((result) => result.correct).length;

@@ -1362,7 +1362,7 @@
                         state.driveSetup = setup;
                         const status = document.querySelector("[data-login-drive-status]");
                         const link = document.querySelector("[data-login-drive-link]");
-                        if (status && setup.ready) status.textContent = "Drive Ready! Your WHS-DTECH folder and Editor sharing are set up.";
+                        if (status && setup.ready) status.textContent = "Drive Ready! Your WHS-DTECH folder is set up.";
                         if (link && setup.ready) { link.href = setup.folderUrl; link.hidden = false; }
                     }
                 } catch (error) {

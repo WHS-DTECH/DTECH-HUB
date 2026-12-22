@@ -213,10 +213,8 @@ async function main() {
 
     const routes = {};
     const folders = new Map();
-    const permissions = new Set();
     const calls = [];
     let matchingAccount = true;
-    let sharingFails = false;
     let saveFails = false;
     const context = vm.createContext({
         app: {
@@ -237,12 +235,7 @@ async function main() {
                 return folder;
             }
             if (url === "/files") return { files: folders.has("WHS-DTECH") ? [folders.get("WHS-DTECH")] : [] };
-            if (options.method === "POST" || options.method === "PATCH") {
-                if (sharingFails) throw new Error("School policy blocks sharing");
-                permissions.add("whs-folder");
-                return { id: "sharing", type: "anyone", role: "writer" };
-            }
-            return { permissions: permissions.has("whs-folder") ? [{ id: "sharing", type: "anyone", role: "writer" }] : [] };
+            throw new Error(`Unexpected Drive request: ${url}`);
         },
         pool: { query: async () => {
             if (saveFails) throw new Error("Database unavailable");
@@ -269,24 +262,52 @@ async function main() {
     assert.equal((await request("POST")).code, 403);
     assert.equal(calls.length, 0, "A mismatched account must not create a folder");
     matchingAccount = true;
-    sharingFails = true;
-    assert.equal((await request("POST")).code, 500);
-    assert.equal((await request("GET")).body.ready, false, "Sharing failure must not record readiness");
-    sharingFails = false;
     assert.equal((await request("POST")).body.ready, true);
     assert.equal((await request("POST")).body.ready, true);
     assert.equal(calls.filter(({ url, options }) => url === "/files" && options.method === "POST").length, 1, "Repeat/retry must reuse WHS-DTECH");
     const creation = calls.find(({ url, options }) => url === "/files" && options.method === "POST");
     assert.equal(creation.options.body.name, "WHS-DTECH");
     assert.deepEqual(Array.from(creation.options.body.parents), ["root"]);
-    const sharing = calls.find(({ url, options }) => url.endsWith("/permissions") && options.method === "POST");
-    assert.equal(sharing.options.body.type, "anyone");
-    assert.equal(sharing.options.body.role, "writer");
+    assert.ok(!calls.some(({ url }) => url.includes("/permissions")), "Folder setup must not alter sharing");
     assert.equal((await request("GET", { email: "other@example.school.nz" })).body.ready, false);
     assert.match((await request("GET")).body.folderUrl, /whs-folder$/);
     context.hasDatabase = true;
     saveFails = true;
     assert.equal((await request("POST")).code, 500, "Persistence failure must not return success");
+
+    const setupRoutes = {};
+    let sharingCalls = 0;
+    let savedFolder = "";
+    const setupContext = vm.createContext({
+        app: { post: (url, handler) => { setupRoutes[url] = handler; } },
+        normalizeEmail: (email) => String(email || "").trim().toLowerCase(),
+        getRequestUserEmail: (req) => req.email,
+        getStudentProgrammeFolder: async () => "",
+        isStudentLoginKitCourseFolder: () => false,
+        resolveStudentDriveSetupState: async () => ({ processAssessmentFolderId: "process-folder", confirmed: true }),
+        driveEnsureFolder: async (_parent, name) => ({ id: name === "Process Assessment" ? "process-folder" : name }),
+        saveStudentDriveSetup: async (_email, folder) => { savedFolder = folder; },
+        driveEnsureAnyoneEditorPermission: async () => { sharingCalls += 1; return { applied: true }; },
+        PROCESS_ASSESSMENT_DIGITAL_OUTCOME_FOLDER_NAME: "Digital Outcome Details",
+        PROCESS_ASSESSMENT_RELEVANT_IMPLICATIONS_FOLDER_NAME: "Relevant Implications"
+    });
+    vm.runInContext(sourceBetween('app.post("/api/student/drive-setup/status"',
+        "const PROCESS_ASSESSMENT_DECOMPOSITION_FOLDER_NAME"), setupContext);
+    const setupRequest = async (url, overrides = {}) => {
+        const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
+        await setupRoutes[url]({ email: "student@example.school.nz", body: { driveAccessToken: "test-token" }, ...overrides }, res);
+        return res;
+    };
+    for (const url of ["/api/student/drive-setup/status", "/api/student/drive-setup/confirm"]) {
+        assert.equal((await setupRequest(url, { email: "" })).code, 401);
+        assert.equal((await setupRequest(url, { body: {} })).code, 400);
+        const result = await setupRequest(url);
+        assert.equal(result.code, 200);
+        assert.equal(result.body.processAssessmentFolderId, "process-folder");
+        assert.equal(result.body.sharing.applied, false);
+    }
+    assert.equal(savedFolder, "process-folder");
+    assert.equal(sharingCalls, 0, "Checking or confirming setup must not alter folder permissions");
 
     const host = { style: { setProperty() {} }, innerHTML: "" };
     const rendererContext = { window: {} };
@@ -296,7 +317,8 @@ async function main() {
     assert.match(host.innerHTML, /href="https:\/\/westlandhigh-my\.sharepoint\.com\/" target="_blank" rel="noopener noreferrer"/);
     assert.doesNotMatch(host.innerHTML, /microsoft365\.com|login_hint|login\.microsoftonline\.com/);
     assert.doesNotMatch(host.innerHTML, /\/launch\/onedrive/);
-    assert.match(host.innerHTML, /anyone with the link as Editor/);
+    assert.match(host.innerHTML, /Share individual pieces of work with your teacher/);
+    assert.doesNotMatch(host.innerHTML, /anyone with the link as Editor/);
     rendererContext.window.KitWorksheetRender.renderKitOverview(host, combined, { kitId: "kit-login", completedActivities: { 2: "saved", 4: "old" } });
     assert.match(host.innerHTML, /1 \/ 5 activities completed/);
     assert.doesNotMatch(host.innerHTML, /activity=4/);
