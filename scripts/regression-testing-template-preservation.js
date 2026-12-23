@@ -14,6 +14,7 @@ for (const location of ["current", "legacy", "new"]) {
         let copies = 0;
         let populations = 0;
         let sourceReads = 0;
+        let sharingCalls = 0;
         const recorded = [];
         const originalText = "Student's edited testing requirements and observations";
         let studentText = originalText;
@@ -24,7 +25,7 @@ for (const location of ["current", "legacy", "new"]) {
             normalizeEmail: (value) => value, getRequestUserEmail: () => "student@school.nz",
             getStudentTaskListDriveFolder: async () => ({ folderId: "process", folderName: "Process Assessment" }),
             buildDriveFolderUrlFromId: (id) => `https://drive.google.com/drive/folders/${id}`,
-            driveEnsureAnyoneEditorPermission: async () => {},
+            driveEnsureAnyoneEditorPermission: async () => { sharingCalls++; },
             resolveProcessAssessmentSubfolderName: () => "Testing Functions",
             driveEnsureFolder: async () => ({ id: "testing-folder" }),
             driveFindTemplateInFolder: async (folder) =>
@@ -55,6 +56,7 @@ for (const location of ["current", "legacy", "new"]) {
             json(value) { payload = value; return this; }
         };
         await route(request, res);
+        assert.equal(sharingCalls, 0, "Copying a template must not alter folder permissions");
         assert.equal(payload.alreadyExists, location !== "new");
         assert.equal(copies, location === "new" ? 1 : 0);
         assert.equal(populations, location === "new" ? 1 : 0);

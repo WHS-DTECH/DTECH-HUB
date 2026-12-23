@@ -1473,6 +1473,21 @@
                         <p id="task-list-submission-saved"></p>
                         <p id="task-list-submission-status" role="status" aria-live="polite"></p>
                     </aside>
+                    <aside class="task-list-documentation-card" aria-labelledby="task-list-moderation-title">
+                        <h2 id="task-list-moderation-title">Share assessment work with moderators</h2>
+                        <p>Choose only the assessment work you intend to share. Anyone with the link can view it and pass the link on. Folder sharing also includes its contents and files added later. Existing permissions are not removed.</p>
+                        <div class="task-list-documentation-actions">
+                            <button type="button" class="task-list-sync-drive-btn" id="task-list-moderation-package" disabled>Share final ZIP as Viewer</button>
+                        </div>
+                        <label for="task-list-moderation-url">Or paste a link to a file or folder you own</label>
+                        <input id="task-list-moderation-url" type="url" placeholder="https://drive.google.com/...">
+                        <button type="button" class="task-list-sync-drive-btn" id="task-list-moderation-selected">Share this item as Viewer</button>
+                        <p>After sharing, copy the file or folder link and give it to the moderator. Sharing here does not submit your assessment to Hapara.</p>
+                        <label id="task-list-moderation-link-label" hidden>Link to give the moderator
+                            <input id="task-list-moderation-link" type="text" readonly>
+                        </label>
+                        <p id="task-list-moderation-status" role="status" aria-live="polite"></p>
+                    </aside>
                     <hr class="task-list-final-divider">
                     <aside class="task-list-documentation-card task-list-outcome-card task-list-hapara-card" aria-labelledby="task-list-hapara-title">
                         <p class="section-kicker">FINAL STEP</p>
@@ -1546,6 +1561,6 @@
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="script.js"></script>
-    <script src="task-list.js?v=middle-trello-practice-report-1"></script>
+    <script src="task-list.js?v=moderation-sharing-1"></script>
 </body>
 </html>

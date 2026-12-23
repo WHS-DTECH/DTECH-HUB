@@ -239,11 +239,14 @@ async function testEndpoints() {
   const uploads = [];
   const emails = [];
   const notificationErrors = [];
+  const moderationCalls = [];
+  let programme = "SeniorDTECH";
   let emailFails = false;
   let existing = null;
   const server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const context = vm.createContext({
     ...submission, ...data.dependencies, randomUUID, outcomeArchiveStore: store,
+    createModerationSharing: () => async (args) => { moderationCalls.push(args); return { role: "reader", existing: false, discoverable: false }; },
     console: { error: (...args) => notificationErrors.push(args) },
     getPracticalSkillsCertificateTeacherRecipients: async () => ["lead@school.test", email],
     getResearchReportStudentDetails: async () => ({ studentName: "Student <Name>" }),
@@ -256,7 +259,7 @@ async function testEndpoints() {
     SCHOOL_EMAIL_DOMAIN: "westlandhigh.school.nz",
     hasDatabase: true,
     getRequestUserEmail: (req) => req.email,
-    getStudentProgrammeFolder: async () => "SeniorDTECH",
+    getStudentProgrammeFolder: async () => programme,
     normalizeEvidenceStepsPayload: (rows) => rows,
     outcomeRepositories,
     pool: { query: async (_sql, params) => ({ rows: params[1] === email ? [{
@@ -320,6 +323,24 @@ async function testEndpoints() {
     return res;
   };
   try {
+    const share = async (body, identity = email) => {
+      const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, set() { return this; }, json(value) { this.body = value; return this; } };
+      await handlers.get("POST /api/activities/:id/moderation-sharing")[0]({
+        email: identity, params: { id: "49" }, body
+      }, res);
+      return res;
+    };
+    const chosen = { target: "selected", fileUrl: fileUrl("student-file"), confirmed: true, driveAccessToken: "student-token" };
+    assert.equal((await share(chosen, "")).statusCode, 401, "Moderation sharing requires sign-in");
+    programme = "MiddleDTECH";
+    assert.equal((await share(chosen)).statusCode, 403, "Moderation sharing is limited to SeniorDTECH");
+    programme = "SeniorDTECH";
+    assert.equal((await share({ ...chosen, confirmed: false })).statusCode, 400, "Sharing requires explicit confirmation");
+    assert.equal((await share({ ...chosen, target: "package" })).statusCode, 409, "A final ZIP must exist before sharing it");
+    assert.equal(moderationCalls.length, 0);
+    assert.equal((await share(chosen)).statusCode, 200);
+    assert.equal(moderationCalls[0].studentEmail, email);
+    assert.equal(moderationCalls[0].fileUrl, chosen.fileUrl);
     assert.equal((await confirm()).statusCode, 409, "No ZIP means no readiness confirmation");
     assert.equal((await confirm(true, {}, "")).statusCode, 401);
     assert.equal((await request("GET", {}, "")).statusCode, 401);
@@ -338,6 +359,9 @@ async function testEndpoints() {
     const saved = await request("POST", { action: "save", snapshotId, driveAccessToken: "student-token" });
     assert.equal(saved.statusCode, 200);
     assert.equal(saved.body.saved.submissionPackage.components.length, 4);
+    assert.equal((await share({ ...chosen, target: "package" })).statusCode, 409, "A different ZIP cannot be shared as the saved package");
+    assert.equal((await share({ ...chosen, target: "package", fileUrl: saved.body.saved.fileUrl })).statusCode, 200);
+    assert.equal(moderationCalls[1].fileUrl, saved.body.saved.fileUrl);
     assert.equal(emails.length, 0, "Saving a package no longer emails teachers");
     assert.equal((await notify(email)).statusCode, 409, "Staff cannot claim readiness on the student's behalf");
     assert.equal((await confirm("true")).statusCode, 400);
@@ -444,10 +468,20 @@ async function testFrontend() {
   let confirmationFails = false;
   let outdated = false;
   let ready = true;
+  let consent = true;
+  let moderationResult = { role: "reader", existing: false, discoverable: false };
   const context = vm.createContext({
     document, taskListState: state, hubAccessState: { resolved: true, isStaff: false, isStudent: true },
+    window: { confirm: () => consent },
     isSeniorSubmissionTask: () => true, buildTaskListHeaders: (headers) => headers,
     loadJson: async (url, options) => {
+      if (url.endsWith("/moderation-sharing")) {
+        const body = JSON.parse(options.body);
+        assert.equal(body.confirmed, true);
+        assert.equal(body.driveAccessToken, "student-token");
+        actions.push(body.target);
+        return moderationResult;
+      }
       if (url.endsWith("/ready")) {
         if (confirmationFails) throw new Error("Readiness save failed");
         const body = JSON.parse(options.body);
@@ -505,6 +539,24 @@ async function testFrontend() {
   assert.equal(document.querySelector("#task-list-final-ready").disabled, true, "Final Step requires a saved package");
   state.submissionStage.saved = initiallySaved;
   context.renderSubmissionStage();
+  const moderationLink = document.querySelector("#task-list-moderation-link");
+  const moderationLabel = document.querySelector("#task-list-moderation-link-label");
+  const moderationStatus = document.querySelector("#task-list-moderation-status");
+  const moderationInput = document.querySelector("#task-list-moderation-url");
+  consent = false;
+  await context.handleModerationSharing("package");
+  assert.deepEqual(actions, [], "Cancelling does not request a token or share");
+  consent = true;
+  await context.handleModerationSharing("package");
+  assert.equal(moderationLink.value, saved.fileUrl, "The final ZIP link can be copied after sharing");
+  assert.equal(moderationLabel.hidden, false);
+  assert.match(moderationStatus.textContent, /Viewer access/);
+  moderationInput.value = "https://drive.google.com/drive/folders/own-folder";
+  moderationResult = { role: "writer", existing: true, discoverable: false };
+  await context.handleModerationSharing("selected");
+  assert.equal(moderationLabel.hidden, true, "Existing Editor access is not misrepresented as Viewer");
+  assert.match(moderationStatus.textContent, /not changed/);
+  actions.length = 0;
   assert.equal(document.querySelector("#task-list-submission-files").children.length, 6);
   assert.equal(document.querySelector("#task-list-submission-build").disabled, true);
   assert.equal(document.querySelector("#task-list-submission-open").hidden, false, "Saved package link survives reload without claiming freshness");

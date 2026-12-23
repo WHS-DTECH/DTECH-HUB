@@ -3512,6 +3512,9 @@ function renderSubmissionStage() {
     const url = /^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view$/.test(String(state.saved?.fileUrl || "")) ? state.saved.fileUrl : "";
     link.hidden = !url;
     if (url) link.href = url;
+    document.querySelector("#task-list-moderation-package").disabled = taskListState.submissionBusy || !url;
+    document.querySelector("#task-list-moderation-selected").disabled = taskListState.submissionBusy;
+    document.querySelector("#task-list-moderation-url").disabled = taskListState.submissionBusy;
     const date = new Date(state.saved?.submissionPackage?.builtAt || "");
     const savedStatus = document.querySelector("#task-list-submission-saved");
     savedStatus.className = url ? "is-success" : "is-warning";
@@ -3538,6 +3541,53 @@ function renderSubmissionStage() {
                 : "Readiness is saved, but the Lead Teacher email has not been sent. Retry the email or let your teacher know."
             : url ? "Tick when you have checked your Final Package and are ready to hand it in. This emails your Lead Teachers."
                 : "Build and save your Final Package above before confirming you are ready to submit.");
+    }
+}
+
+async function handleModerationSharing(target) {
+    const state = taskListState.submissionStage;
+    const item = taskListState.allItems.find((candidate) => String(candidate.id) === taskListState.selectedId);
+    if (!state || !isSeniorSubmissionTask(item) || state.activityId !== taskListState.selectedId || taskListState.submissionBusy) return;
+    const input = document.querySelector("#task-list-moderation-url");
+    const status = document.querySelector("#task-list-moderation-status");
+    const sharedLink = document.querySelector("#task-list-moderation-link");
+    const sharedLinkLabel = document.querySelector("#task-list-moderation-link-label");
+    const fileUrl = target === "package" ? String(state.saved?.fileUrl || "") : input.value.trim();
+    if (!fileUrl) {
+        status.textContent = target === "package" ? "Build the final ZIP first." : "Paste the Google Drive file or folder link first.";
+        return;
+    }
+    if (!window.confirm(`Share this item?\n\n${fileUrl}\n\nAnyone with the link can view and pass it on. For a folder, this includes its contents and future additions.`)) return;
+    const active = () => taskListState.submissionStage === state && taskListState.selectedId === state.activityId;
+    taskListState.submissionBusy = true;
+    sharedLinkLabel.hidden = true;
+    sharedLink.value = "";
+    status.textContent = "Connecting to Google Drive...";
+    renderSubmissionStage();
+    try {
+        const token = await requestHubDriveAccessToken({ forceConsent: false });
+        if (!active()) return;
+        if (token?.error || !token?.access_token) throw new Error("Google Drive permission is required. Allow access and try again.");
+        const result = await loadJson(`/api/activities/${encodeURIComponent(state.activityId)}/moderation-sharing`, {
+            method: "POST", headers: buildTaskListHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ target, fileUrl, confirmed: true, driveAccessToken: token.access_token })
+        });
+        if (!active()) return;
+        if (result.role !== "reader") {
+            status.textContent = `This item already has anyone-with-link ${result.role || "unknown"} access. It was not changed; check its permissions in Google Drive before sharing.`;
+        } else {
+            const discoveryWarning = result.discoverable === true
+                ? " Warning: this item is also discoverable; check its sharing settings in Google Drive."
+                : result.discoverable === null ? " Check its Google Drive settings to confirm whether it is searchable." : "";
+            status.textContent = `${result.existing ? "This item already has" : "Google Drive confirmed"} anyone-with-link Viewer access. Copy its link for the moderator.${discoveryWarning}`;
+            sharedLink.value = fileUrl;
+            sharedLinkLabel.hidden = false;
+        }
+    } catch (error) {
+        if (active()) status.textContent = error?.message || "Could not share this item. Please try again.";
+    } finally {
+        taskListState.submissionBusy = false;
+        renderSubmissionStage();
     }
 }
 
@@ -3574,6 +3624,10 @@ async function loadSubmissionStage(item) {
         { key: "trello", label: "Trello report PDF", status: "unchecked" }
     ], ready: false, manifestHash: "", snapshot: null, saved: null, retryDriveSave: false, message: "Checking saved submission files..." };
     taskListState.submissionStage = state;
+    document.querySelector("#task-list-moderation-url").value = "";
+    document.querySelector("#task-list-moderation-link").value = "";
+    document.querySelector("#task-list-moderation-link-label").hidden = true;
+    document.querySelector("#task-list-moderation-status").textContent = "";
     renderSubmissionStage();
     try {
         const payload = await loadJson(`/api/activities/${encodeURIComponent(state.activityId)}/submission-package`, { headers: buildTaskListHeaders({}), cache: "no-store" });
@@ -5244,11 +5298,20 @@ async function runTaskListTrelloSync() {
         if (event.target?.closest?.("#task-list-submission-check")) void handleSubmissionStageAction("check");
         else if (event.target?.closest?.("#task-list-submission-build")) void handleSubmissionStageAction("build");
         else if (event.target?.closest?.("#task-list-submission-retry")) void handleSubmissionStageAction("retry");
+        else if (event.target?.closest?.("#task-list-moderation-package")) void handleModerationSharing("package");
+        else if (event.target?.closest?.("#task-list-moderation-selected")) void handleModerationSharing("selected");
         else if (event.target?.closest?.("#task-list-final-email-retry")) void handleFinalStepConfirmation(true);
     });
 
     document.addEventListener("change", (event) => {
         if (event.target?.id === "task-list-final-ready") void handleFinalStepConfirmation(event.target.checked);
+    });
+
+    document.addEventListener("input", (event) => {
+        if (event.target?.id !== "task-list-moderation-url") return;
+        document.querySelector("#task-list-moderation-link-label").hidden = true;
+        document.querySelector("#task-list-moderation-link").value = "";
+        document.querySelector("#task-list-moderation-status").textContent = "";
     });
 
     document.addEventListener("change", (event) => {

@@ -445,7 +445,7 @@
                     </div>
                     <p>Microsoft: this link opens Westland High School's OneDrive directly. Sign in with your own school Microsoft account if asked. If the wrong account appears, switch to your school account. If Microsoft shows a sign-in error or OneDrive is missing, ask your teacher or school IT for help; do not tick the confirmation until you can see your files.</p>
                     <p>Click <strong>Set up Google Drive</strong> and choose your school Google account in the sign-in window. Allow Drive access when prompted. The setup creates or reuses just one folder: <strong>WHS-DTECH</strong> in My Drive. We will add class folders later.</p>
-                    <p class="worksheet-safety-note">WHS-DTECH will be shared with anyone with the link as Editor, so DTECH-HUB can work with your files. Only store class work here, not private information. Do not share the link publicly. Never enter a password into this activity.</p>
+                    <p class="worksheet-safety-note">Share individual pieces of work with your teacher when submitting them. Do not share your folder link publicly. Never enter a password into this activity.</p>
                     <p class="worksheet-assessment-result" data-login-drive-status role="status" aria-live="polite"></p>
                     <a class="worksheet-btn worksheet-btn-secondary" data-login-drive-link target="_blank" rel="noopener noreferrer" hidden>Open your WHS-DTECH folder</a>
                 </div>
@@ -556,7 +556,7 @@
         const driveStatus = host.querySelector("[data-login-drive-status]");
         const driveLink = host.querySelector("[data-login-drive-link]");
         const updateDrive = (setup) => {
-            driveStatus.textContent = setup?.ready ? "Drive Ready! Your WHS-DTECH folder and Editor sharing are set up." : "Use the Google Drive setup button above to get ready.";
+            driveStatus.textContent = setup?.ready ? "Drive Ready! Your WHS-DTECH folder is set up." : "Use the Google Drive setup button above to get ready.";
             driveLink.hidden = !setup?.ready;
             if (setup?.ready) driveLink.href = setup.folderUrl;
         };
