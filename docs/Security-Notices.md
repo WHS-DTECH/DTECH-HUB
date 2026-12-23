@@ -54,6 +54,15 @@ access restrictions alone do not make a control verified or not applicable.
 The full checklist, counts, notices and history remain visible, including
 controls that cannot currently be checked.
 
+Controls API-04 and PRIV-06 include the owner's stated policy: their and
+students' DTECH Drive folders and files are intended to allow anyone-with-link
+Viewer access. Viewer access alone is not a finding; anyone-with-link Editor
+access exceeds the stated policy. Record inaccessible permissions as
+unverified, preserve authorised student, teacher and moderator access, and
+obtain approval before changing permissions. Recording the policy does not
+grant or verify Drive access. Folder access may cover current and future
+contents and extend outside the school.
+
 The reported acceptance of Licence Kit data loss is conditional: confirm the
 records are not formal assessment, mandatory safety certification or otherwise
 subject to retention requirements. Review other database-only records before

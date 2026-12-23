@@ -101,6 +101,22 @@ test("reviews retain history and reject conflicting versions", async (t) => {
   assert.match(update.sql, /version = \$5/);
 });
 
+test("permanent Drive audit criteria distinguish the Viewer policy from Editor access", async (t) => {
+  const f = await fixture(t);
+  const data = await (await f.request("/api/admin/security-recovery", { headers: admin })).json();
+  for (const id of ["API-04", "PRIV-06"]) {
+    const control = data.controls.find((item) => item.id === id);
+    assert.ok(control);
+    assert.match(control.context, /owner's and students' DTECH Drive folders and files/);
+    assert.match(control.context, /anyone with the link Viewer access/);
+    assert.match(control.context, /Viewer access is not a finding by itself/);
+    assert.match(control.context, /anyone-with-the-link Editor access exceeds this policy/);
+    assert.match(control.context, /record inaccessible items as unverified/);
+    assert.match(control.context, /Do not change permissions without approval/);
+  }
+  assert.equal(data.controls.find((item) => item.id === "API-04").frequency, "termly");
+});
+
 test("reviews require evidence, justifications, recurring dates and secret confirmation", () => {
   const recurring = { frequency: "monthly" };
   assert.throws(() => validateReview({ ...review, noSecrets: false }, "control", recurring), /no secrets/);

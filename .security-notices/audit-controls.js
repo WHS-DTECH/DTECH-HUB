@@ -1,5 +1,7 @@
 "use strict";
 
+const dtechDriveSharingCriteria = "The DTECH-HUB owner's and students' DTECH Drive folders and files are intended to allow anyone with the link Viewer access. Viewer access is not a finding by itself; anyone-with-the-link Editor access exceeds this policy. Check existing permissions and inheritance, preserve authorised student, teacher and moderator access, and record inaccessible items as unverified. Folder links may include current and future contents and reach people outside school. Do not change permissions without approval.";
+
 const groups = [
   ["Authentication and Account Security", [
     ["AUTH-01", "Authentication required for protected application pages"],
@@ -38,7 +40,7 @@ const groups = [
     ["API-01", "Google OAuth scopes reviewed", "termly"],
     ["API-02", "Service account permissions reviewed", "termly"],
     ["API-03", "Google IAM roles reviewed", "termly"],
-    ["API-04", "Google Drive permissions limited to operational requirements", "termly"],
+    ["API-04", "Google Drive permissions limited to operational requirements", "termly", dtechDriveSharingCriteria],
     ["API-05", "Existing OAuth grants reviewed", "termly"],
     ["API-06", "Unnecessary API permissions removed", "termly"],
     ["API-07", "Cross-application access restricted"],
@@ -67,7 +69,7 @@ const groups = [
     ["PRIV-03", "Unnecessary counsellor and pastoral information excluded"],
     ["PRIV-04", "Unnecessary medical and sensitive student information excluded"],
     ["PRIV-05", "Student personal information limited to operational requirements"],
-    ["PRIV-06", "Student work access appropriately restricted"],
+    ["PRIV-06", "Student work access appropriately restricted", "", dtechDriveSharingCriteria],
     ["PRIV-07", "Historical data retention reviewed"],
     ["PRIV-08", "Unnecessary historical backups securely disposed of where permitted"],
     ["PRIV-09", "Student account and data lifecycle reviewed"],
@@ -103,4 +105,6 @@ const groups = [
 ];
 
 module.exports = groups.flatMap(([category, entries]) =>
-  entries.map(([id, title, frequency = ""]) => ({ id, category, title, frequency })));
+  entries.map(([id, title, frequency = "", context = ""]) => ({
+    id, category, title, frequency, ...(context ? { context } : {})
+  })));
