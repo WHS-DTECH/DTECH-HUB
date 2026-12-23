@@ -23,7 +23,8 @@ async function fixture(t) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    const identity = { teacher, student, outside: "outside@example.com" }[req.get("authorization")];
+    const identity = { teacher, student, outside: "outside@example.com",
+      malformed: `outside@example.com,${teacher}` }[req.get("authorization")];
     if (identity) {
       req.auth_identity = { verified: true, email: identity };
       req.authenticated_email = identity;
@@ -33,15 +34,20 @@ async function fixture(t) {
   const memoryPracticalEvents = [];
   const memoryUnitPlans = new Map();
   const memoryLessons = new Map();
+  const memoryStudentTrackerComments = new Map();
+  const sentEmails = [];
   let uploadsProcessed = 0;
   const upload = multer({ storage: multer.memoryStorage() });
   const context = vm.createContext({
     app, console, hasDatabase: false, memoryPracticalEvents, memoryPracticalEventId: 1,
-    memoryUnitPlans, memoryLessons,
+    memoryUnitPlans, memoryLessons, memoryStudentTrackerComments,
+    SCHOOL_EMAIL_DOMAIN: "westlandhigh.school.nz",
+    smtpTransporter: {}, SMTP_FROM: "hub@westlandhigh.school.nz",
+    sendConfiguredHubEmail: async (email) => { sentEmails.push(email); },
     normalizeEmail: (value) => String(value || "").trim().toLowerCase(),
     isSchoolEmail: (email) => email.endsWith("@westlandhigh.school.nz"),
     getRequestUserEmail: (req) => req.authenticated_email || req.headers["x-user-email"] || "",
-    resolveActivityWriteAccess: async (email) => ({ email, allowed: email === teacher }),
+    resolveActivityWriteAccess: async (email) => ({ email, allowed: email === teacher || email === `outside@example.com,${teacher}` }),
     effectiveAuthMode: "hybrid",
     normalizeDateOnly: (value) => String(value || ""),
     buildUnitPlanPayload: (body, email) => ({ ...body, created_by_email: email }),
@@ -55,7 +61,9 @@ async function fixture(t) {
     }
   });
   vm.runInContext([
+    extract("function isSingleSchoolEmail(", "\nfunction parseTrelloCardIdentifier("),
     extract("async function requireActivityWriteAccess(", "\nfunction requireSchoolAccountAccess("),
+    extract('app.post("/api/student-tracker/email-summary"'),
     extract('app.post("/api/practicals/events"'),
     extract('app.post("/api/unit-plans/resync-lessons"'),
     extract('app.post("/api/unit-plans",'),
@@ -72,7 +80,7 @@ async function fixture(t) {
     headers: { "Content-Type": "application/json", "x-user-email": teacher, ...(auth ? { Authorization: auth } : {}) },
     body: JSON.stringify(body)
   });
-  return { request, memoryPracticalEvents, memoryUnitPlans, memoryLessons, uploadsProcessed: () => uploadsProcessed };
+  return { request, memoryPracticalEvents, memoryUnitPlans, memoryLessons, sentEmails, uploadsProcessed: () => uploadsProcessed };
 }
 
 test("teaching mutations require a verified teacher, ignoring forged body, query and header identities", async (t) => {
@@ -97,6 +105,37 @@ test("teaching mutations require a verified teacher, ignoring forged body, query
   assert.equal(f.memoryPracticalEvents.length, 0);
   assert.equal(f.memoryUnitPlans.size, 0);
   assert.equal(f.memoryLessons.size, 0);
+});
+
+test("student summary emails accept only one school recipient", async (t) => {
+  const f = await fixture(t);
+  const summaries = [{ standard: "12345", label: "Progress", html: "<p>Example</p>" }];
+  const invalid = [
+    "outside@example.com,student@westlandhigh.school.nz",
+    "student@westlandhigh.school.nz,outside@example.com",
+    "Name <outside@example.com>, student@westlandhigh.school.nz",
+    "outside@example.com;student@westlandhigh.school.nz",
+    "student (comment)@westlandhigh.school.nz",
+    "stu dent@westlandhigh.school.nz",
+    ".student@westlandhigh.school.nz",
+    "student..name@westlandhigh.school.nz"
+  ];
+  for (const student_email of invalid) {
+    const response = await f.request("/api/student-tracker/email-summary", "POST", "teacher", { student_email, summaries });
+    assert.equal(response.status, 400, student_email);
+  }
+  assert.equal((await f.request("/api/student-tracker/email-summary", "POST", "malformed",
+    { student_email: student, summaries })).status, 400);
+  assert.equal((await f.request("/api/student-tracker/email-summary", "POST", "student",
+    { student_email: student, summaries })).status, 403);
+  assert.equal(f.sentEmails.length, 0);
+
+  const response = await f.request("/api/student-tracker/email-summary", "POST", "teacher",
+    { student_email: "Student.Name@westlandhigh.school.nz", summaries });
+  assert.equal(response.status, 200);
+  assert.equal(f.sentEmails.length, 1);
+  assert.equal(f.sentEmails[0].to, "student.name@westlandhigh.school.nz");
+  assert.equal(f.sentEmails[0].cc, teacher);
 });
 
 test("verified teachers retain teaching workflows and actor attribution ignores supplied identities", async (t) => {

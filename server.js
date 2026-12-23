@@ -7418,6 +7418,13 @@ function isSchoolEmail(email) {
   return Boolean(normalized && normalized.endsWith(`@${SCHOOL_EMAIL_DOMAIN}`));
 }
 
+function isSingleSchoolEmail(email) {
+  const normalized = normalizeEmail(email);
+  if (!isSchoolEmail(normalized)) return false;
+  const localPart = normalized.slice(0, -(`@${SCHOOL_EMAIL_DOMAIN}`.length));
+  return /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/.test(localPart);
+}
+
 function parseTrelloCardIdentifier(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
@@ -13947,8 +13954,12 @@ app.put("/api/student-tracker/comments/:studentEmail", requireActivityWriteAcces
 app.post("/api/student-tracker/email-summary", requireActivityWriteAccess, async (req, res) => {
   const studentEmail = normalizeEmail(req.body?.student_email || req.body?.studentEmail || "");
   const summaries = Array.isArray(req.body?.summaries) ? req.body.summaries : [];
-  if (!isSchoolEmail(studentEmail)) {
+  if (!isSingleSchoolEmail(studentEmail)) {
     res.status(400).json({ error: "A valid school student email is required" });
+    return;
+  }
+  if (!isSingleSchoolEmail(req.user_email)) {
+    res.status(400).json({ error: "A valid school sender email is required" });
     return;
   }
   if (!summaries.length || summaries.length > 2) {
