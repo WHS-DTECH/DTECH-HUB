@@ -40,6 +40,11 @@ versions, and require a next review date for recurring controls. Unreviewed
 controls are not evidence of compliance. Never enter credentials, recovery
 codes or student details.
 
+The [23 December 2026 audit baseline](Security-Audit-Baseline-2026-12-23.md)
+records the point-in-time control reconciliation, open notice priorities and
+review dates, isolated upgrade evidence and outstanding production checks.
+Use the Admin registers for subsequent updates and history.
+
 The overview counts controls as verified only when marked both satisfied and
 independently verified. It separately shows unreviewed controls, open
 vulnerability notices, and accepted risks from control and recovery records,
