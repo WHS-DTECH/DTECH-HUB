@@ -47,6 +47,13 @@ including reported decisions. Category links open the filtered checklist; recent
 activity opens the corresponding record. A failed notice request is shown as
 unavailable, not as zero.
 
+The overview's Copilot review request is limited to checks possible with
+existing access, without Google Workspace administrator privileges or new
+privileged grants. Record inaccessible checks and their outstanding risks;
+access restrictions alone do not make a control verified or not applicable.
+The full checklist, counts, notices and history remain visible, including
+controls that cannot currently be checked.
+
 The reported acceptance of Licence Kit data loss is conditional: confirm the
 records are not formal assessment, mandatory safety certification or otherwise
 subject to retention requirements. Review other database-only records before

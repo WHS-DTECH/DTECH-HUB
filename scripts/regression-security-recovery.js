@@ -119,6 +119,17 @@ test("the security module does not fall back to ephemeral storage", async (t) =>
   assert.equal(f.queries.length, 0);
 });
 
+test("the review request limits checks to available access without misclassifying inaccessible controls", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "admin-security-recovery.html"), "utf8");
+  const request = html.match(/<textarea id="audit-prompt-text" readonly>([\s\S]*?)<\/textarea>/)?.[1];
+  assert.ok(request, "manual and copied review request must be available");
+  assert.match(request, /without Google Workspace administrator privileges/);
+  assert.match(request, /do not request administrator access, new privileged grants or credentials/);
+  assert.match(request, /record the access limitation and outstanding risk/);
+  assert.match(request, /do not mark them verified or not applicable solely because access is unavailable/);
+  assert.match(request, /or close related notices without evidence/);
+});
+
 test("overview counts distinguish verified, unreviewed, open notices and reported accepted risks", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "admin-security-recovery.js"), "utf8");
   const end = source.indexOf("\n(() =>");
