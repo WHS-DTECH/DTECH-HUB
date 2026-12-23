@@ -30,6 +30,15 @@ later deployments do not overwrite Admin updates.
 
 Run focused checks with `node --test scripts/regression-security-notices.js`.
 
+## Mail dependency checks
+
+Run `node --test scripts/regression-nodemailer-smtp.js` to exercise the mail
+helper against a loopback-only synthetic SMTP server. To also run the TLS and
+STARTTLS checks, set `SMTP_TEST_TLS_KEY` and `SMTP_TEST_TLS_CERT` to a
+temporary test key and localhost certificate. Without them, those checks are
+explicitly skipped. Never use production credentials or real recipients.
+These checks do not verify compatibility with the production SMTP provider.
+
 ## Security and disaster recovery
 
 Open **Admin Menu > Security & Disaster Recovery** for the 83-control checklist,
